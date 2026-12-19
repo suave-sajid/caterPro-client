@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ChevronDown,
   LogOut,
@@ -11,6 +12,9 @@ import {
   UserRound,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
+import { authClient } from "@/lib/auth-client";
+import { getRoleDashboardPath } from "@/lib/auth-utils";
 
 const links = [
   { label: "Home", href: "/" },
@@ -46,13 +50,38 @@ function BrandMark() {
   );
 }
 
-export default function Navbar({
-  isAuthenticated = false,
-  user = null,
-  onLogout,
-}) {
+function ProfileAvatar({ image, size = "size-7" }) {
+  const [imageFailed, setImageFailed] = useState(false);
+
+  return (
+    <span
+      className={`flex ${size} shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-primary`}
+    >
+      {image && !imageFailed ? (
+        // Profile photos can come from OAuth providers, so load them in the browser without a remote image allowlist.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={image}
+          alt=""
+          onError={() => setImageFailed(true)}
+          className="size-full object-cover"
+        />
+      ) : (
+        <UserRound size={15} aria-hidden="true" />
+      )}
+    </span>
+  );
+}
+
+export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [logoutPending, setLogoutPending] = useState(false);
+  const router = useRouter();
+  const { data: session, isPending } = authClient.useSession();
+  const user = session?.user || null;
+  const isAuthenticated = Boolean(user);
+  const dashboardPath = getRoleDashboardPath(user?.role);
 
   useEffect(() => {
     const storedTheme = window.localStorage.getItem("caterpro-theme");
@@ -75,6 +104,33 @@ export default function Navbar({
   function closeMenus() {
     setMobileOpen(false);
     setProfileOpen(false);
+  }
+
+  async function handleLogout() {
+    if (logoutPending) {
+      return;
+    }
+    setLogoutPending(true);
+    try {
+      const { error } = await authClient.signOut();
+      if (error) {
+        toast.error(error.message || "We couldn't sign you out. Please try again.");
+        return;
+      }
+
+      closeMenus();
+      toast.success("You've been signed out.");
+      router.replace("/");
+      router.refresh();
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "We couldn't sign you out. Please try again.",
+      );
+    } finally {
+      setLogoutPending(false);
+    }
   }
 
   return (
@@ -120,7 +176,14 @@ export default function Navbar({
             <Sun aria-hidden="true" size={18} className="hidden dark:block" />
             <Moon aria-hidden="true" size={18} className="block dark:hidden" />
           </button>
-          {isAuthenticated ? (
+          {isPending ? (
+            <div
+              role="status"
+              aria-label="Loading account"
+              aria-busy="true"
+              className="h-10 w-36 animate-pulse rounded-full bg-muted"
+            />
+          ) : isAuthenticated ? (
             <div className="relative">
               <button
                 type="button"
@@ -129,10 +192,11 @@ export default function Navbar({
                 onClick={() => setProfileOpen(!profileOpen)}
                 className="flex items-center gap-2 rounded-full border border-border px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
               >
-                <span className="flex size-7 items-center justify-center rounded-full bg-primary/10 text-primary">
-                  <UserRound size={15} aria-hidden="true" />
-                </span>
-                <span>{user?.name || "Your account"}</span>
+                <ProfileAvatar
+                  key={user?.image || "profile-avatar"}
+                  image={user?.image}
+                />
+                <span className="max-w-32 truncate">{user?.name || "Your account"}</span>
                 <ChevronDown size={15} aria-hidden="true" />
               </button>
               {profileOpen && (
@@ -141,7 +205,7 @@ export default function Navbar({
                   className="absolute right-0 top-full mt-2 w-48 rounded-xl border border-border bg-card p-1.5 shadow-xl"
                 >
                   <Link
-                    href="/dashboard"
+                    href={dashboardPath}
                     role="menuitem"
                     onClick={closeMenus}
                     className="block rounded-lg px-3 py-2.5 text-sm text-card-foreground hover:bg-muted"
@@ -151,11 +215,12 @@ export default function Navbar({
                   <button
                     type="button"
                     role="menuitem"
-                    onClick={onLogout}
-                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-card-foreground hover:bg-muted"
+                    onClick={handleLogout}
+                    disabled={logoutPending}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-card-foreground hover:bg-muted disabled:opacity-60"
                   >
                     <LogOut size={15} aria-hidden="true" />
-                    Logout
+                    {logoutPending ? "Signing out..." : "Logout"}
                   </button>
                 </div>
               )}
@@ -221,10 +286,32 @@ export default function Navbar({
                 {link.label}
               </Link>
             ))}
-            {isAuthenticated ? (
+            {isPending ? (
+              <div
+                role="status"
+                aria-label="Loading account"
+                aria-busy="true"
+                className="mt-4 h-20 animate-pulse rounded-xl bg-muted"
+              />
+            ) : isAuthenticated ? (
               <>
+                <div className="flex items-center gap-3 border-b border-border/70 py-4">
+                  <ProfileAvatar
+                    key={user?.image || "profile-avatar"}
+                    image={user?.image}
+                    size="size-9"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-foreground">
+                      {user?.name || "Your account"}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {user?.email}
+                    </p>
+                  </div>
+                </div>
                 <Link
-                  href="/dashboard"
+                  href={dashboardPath}
                   onClick={closeMenus}
                   className="py-3.5 text-sm font-medium text-foreground"
                 >
@@ -232,10 +319,11 @@ export default function Navbar({
                 </Link>
                 <button
                   type="button"
-                  onClick={onLogout}
-                  className="py-3 text-left text-sm font-medium text-foreground"
+                  onClick={handleLogout}
+                  disabled={logoutPending}
+                  className="py-3 text-left text-sm font-medium text-foreground disabled:opacity-60"
                 >
-                  Logout
+                  {logoutPending ? "Signing out..." : "Logout"}
                 </button>
               </>
             ) : (

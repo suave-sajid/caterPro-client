@@ -1,3 +1,4 @@
+import "server-only";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { betterAuth } from "better-auth";
 import { jwt } from "better-auth/plugins";
@@ -29,6 +30,23 @@ function createAuth() {
   const mongoClient =
     globalForAuth.caterProMongoClient ||
     (globalForAuth.caterProMongoClient = new MongoClient(mongoUri));
+  const googleClientId = process.env.GOOGLE_CLIENT_ID;
+  const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const socialProviders =
+    googleClientId && googleClientSecret
+      ? {
+          google: {
+            clientId: googleClientId,
+            clientSecret: googleClientSecret,
+          },
+        }
+      : undefined;
+
+  if (Boolean(googleClientId) !== Boolean(googleClientSecret)) {
+    console.warn(
+      "Google sign-in is disabled until both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are configured.",
+    );
+  }
 
   return betterAuth({
     appName: "CaterPro",
@@ -39,12 +57,7 @@ function createAuth() {
     emailAndPassword: {
       enabled: true,
     },
-    socialProviders: {
-      google: {
-        clientId: getRequiredEnv("GOOGLE_CLIENT_ID"),
-        clientSecret: getRequiredEnv("GOOGLE_CLIENT_SECRET"),
-      },
-    },
+    ...(socialProviders ? { socialProviders } : {}),
     user: {
       additionalFields: {
         role: {
