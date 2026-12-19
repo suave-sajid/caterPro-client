@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -6,9 +9,11 @@ import {
   ClipboardList,
   CreditCard,
   Package,
+  RefreshCw,
   UsersRound,
 } from "lucide-react";
-import { awaitingPaymentBookings, adminOverviewData } from "@/data/admin-overview";
+import { Button } from "@/components/ui/button";
+import { ApiError, apiRequest } from "@/lib/api-client";
 
 const currencyFormatter = new Intl.NumberFormat("en-BD", {
   style: "currency",
@@ -25,39 +30,121 @@ const metricIcons = {
   bookings: ClipboardList,
   completed: CalendarCheck,
   revenue: Banknote,
+  payments: CreditCard,
 };
 
 const statusColors = {
-  Completed: "var(--color-primary)",
-  Confirmed: "var(--color-accent)",
-  Pending: "var(--color-muted-foreground)",
-  Cancelled: "var(--color-border)",
+  completed: "var(--color-primary)",
+  confirmed: "var(--color-accent)",
+  pending: "var(--color-muted-foreground)",
+  rejected: "var(--color-destructive)",
+  cancelled: "var(--color-border)",
 };
 
 const bookingStatusStyles = {
-  Completed: "bg-primary/10 text-primary",
-  Confirmed: "bg-accent/35 text-foreground",
-  Pending: "bg-muted text-muted-foreground",
-  Cancelled: "bg-destructive/10 text-destructive",
+  completed: "bg-primary/10 text-primary",
+  confirmed: "bg-accent/35 text-foreground",
+  pending: "bg-muted text-muted-foreground",
+  rejected: "bg-destructive/10 text-destructive",
+  cancelled: "bg-destructive/10 text-destructive",
 };
 
 const paymentStatusStyles = {
-  Paid: "bg-primary/10 text-primary",
-  Partial: "bg-accent/35 text-foreground",
-  Unpaid: "bg-destructive/10 text-destructive",
+  paid: "bg-primary/10 text-primary",
+  due: "bg-destructive/10 text-destructive",
+  not_due: "bg-muted text-muted-foreground",
 };
+
+function isNonNegativeNumber(value) {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+function isNonNegativeInteger(value) {
+  return Number.isInteger(value) && value >= 0;
+}
+
+function isOverviewBooking(booking) {
+  return (
+    booking !== null &&
+    typeof booking === "object" &&
+    typeof booking.bookingId === "string" &&
+    typeof booking.customerName === "string" &&
+    typeof booking.packageName === "string" &&
+    typeof booking.eventDate === "string" &&
+    isNonNegativeNumber(booking.totalAmount) &&
+    typeof booking.bookingStatus === "string" &&
+    typeof booking.paymentStatus === "string"
+  );
+}
+
+function isOverviewPayload(data) {
+  return (
+    data !== null &&
+    typeof data === "object" &&
+    isNonNegativeInteger(data.totalCustomers) &&
+    isNonNegativeInteger(data.totalManagers) &&
+    isNonNegativeInteger(data.totalPackages) &&
+    isNonNegativeInteger(data.totalBookings) &&
+    isNonNegativeInteger(data.completedEvents) &&
+    isNonNegativeNumber(data.totalRevenue) &&
+    data.pendingPayments !== null &&
+    typeof data.pendingPayments === "object" &&
+    isNonNegativeInteger(data.pendingPayments.count) &&
+    isNonNegativeNumber(data.pendingPayments.totalAmount) &&
+    Array.isArray(data.pendingPayments.bookings) &&
+    data.pendingPayments.bookings.every(isOverviewBooking) &&
+    Array.isArray(data.bookingStatusDistribution) &&
+    data.bookingStatusDistribution.every(
+      (item) =>
+        item !== null &&
+        typeof item === "object" &&
+        typeof item.status === "string" &&
+        isNonNegativeInteger(item.count),
+    ) &&
+    Array.isArray(data.monthlyRevenue) &&
+    data.monthlyRevenue.length === 12 &&
+    data.monthlyRevenue.every(
+      (item) =>
+        item !== null &&
+        typeof item === "object" &&
+        /^\d{4}-(0[1-9]|1[0-2])$/.test(item.month) &&
+        isNonNegativeNumber(item.revenue),
+    ) &&
+    Array.isArray(data.recentBookings) &&
+    data.recentBookings.every(isOverviewBooking) &&
+    Array.isArray(data.popularPackages) &&
+    data.popularPackages.every(
+      (item) =>
+        item !== null &&
+        typeof item === "object" &&
+        typeof item.packageId === "string" &&
+        typeof item.packageName === "string" &&
+        typeof item.managerName === "string" &&
+        (typeof item.image === "string" || item.image === null) &&
+        isNonNegativeNumber(item.totalBookings),
+    )
+  );
+}
 
 function formatCurrency(value) {
   return currencyFormatter.format(value);
 }
 
+function formatStatus(value) {
+  return value
+    .split(/[_-]/)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
 function formatDate(value) {
+  const dateValue = value.includes("T") ? value : `${value}T00:00:00Z`;
   return new Intl.DateTimeFormat("en-BD", {
     day: "numeric",
     month: "short",
     year: "numeric",
     timeZone: "UTC",
-  }).format(new Date(`${value}T00:00:00Z`));
+  }).format(new Date(dateValue));
 }
 
 function MetricCard({ metric }) {
@@ -112,7 +199,22 @@ function compactCurrency(value) {
   return `৳${Math.round(value / 1000)}k`;
 }
 
+function formatMonth(value) {
+  return new Intl.DateTimeFormat("en", {
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(`${value}-01T00:00:00Z`));
+}
+
 function MonthlyRevenueChart({ data }) {
+  if (!data.length || data.every((item) => item.revenue === 0)) {
+    return (
+      <div className="mt-5 flex min-h-56 items-center justify-center rounded-xl border border-dashed border-border px-5 text-center text-sm text-muted-foreground">
+        No revenue received in the last twelve months.
+      </div>
+    );
+  }
+
   const width = 680;
   const height = 278;
   const plot = { left: 70, top: 18, width: 590, height: 190 };
@@ -170,7 +272,9 @@ function MonthlyRevenueChart({ data }) {
               fill="var(--color-primary)"
               fillOpacity={index === data.length - 1 ? 1 : 0.76}
             >
-              <title>{`${item.month}: ${formatCurrency(item.revenue)}`}</title>
+              <title>
+                {`${formatMonth(item.month)} ${item.month.slice(0, 4)}: ${formatCurrency(item.revenue)}`}
+              </title>
             </rect>
             <text
               x={plot.left + bandWidth * index + bandWidth / 2}
@@ -178,7 +282,7 @@ function MonthlyRevenueChart({ data }) {
               textAnchor="middle"
               className="fill-muted-foreground text-xs"
             >
-              {item.month}
+              {formatMonth(item.month)}
             </text>
           </g>
         );
@@ -189,6 +293,14 @@ function MonthlyRevenueChart({ data }) {
 
 function BookingStatusChart({ data }) {
   const total = data.reduce((sum, item) => sum + item.count, 0);
+  if (total === 0) {
+    return (
+      <div className="mt-4 flex min-h-56 items-center justify-center rounded-xl border border-dashed border-border px-5 text-center text-sm text-muted-foreground">
+        Booking status data will appear when bookings are created.
+      </div>
+    );
+  }
+
   const radius = 78;
   const circumference = 2 * Math.PI * radius;
   const segments = data.map((item, index) => {
@@ -229,7 +341,7 @@ function BookingStatusChart({ data }) {
             strokeDashoffset={segment.offset}
             transform="rotate(-90 110 110)"
           >
-            <title>{`${segment.status}: ${numberFormatter.format(segment.count)}`}</title>
+            <title>{`${formatStatus(segment.status)}: ${numberFormatter.format(segment.count)}`}</title>
           </circle>
         ))}
         <text
@@ -258,7 +370,7 @@ function BookingStatusChart({ data }) {
                 style={{ backgroundColor: statusColors[item.status] }}
                 aria-hidden="true"
               />
-              <span className="truncate">{item.status}</span>
+              <span className="truncate">{formatStatus(item.status)}</span>
             </span>
             <span className="font-medium tabular-nums text-foreground">
               {numberFormatter.format(item.count)}
@@ -275,7 +387,7 @@ function StatusBadge({ children, styles }) {
     <span
       className={`inline-flex min-h-6 items-center rounded-full px-2.5 text-[11px] font-semibold ${styles[children] || "bg-muted text-muted-foreground"}`}
     >
-      {children}
+      {formatStatus(children)}
     </span>
   );
 }
@@ -283,8 +395,8 @@ function StatusBadge({ children, styles }) {
 function BookingDetailsLink({ booking }) {
   return (
     <Link
-      href={`/dashboard/admin/bookings/${encodeURIComponent(booking.id)}`}
-      aria-label={`View details for booking ${booking.id}`}
+      href={`/dashboard/admin/bookings/${encodeURIComponent(booking.bookingId)}`}
+      aria-label={`View details for booking ${booking.bookingId}`}
       className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-primary transition-colors hover:bg-primary/10"
     >
       View details
@@ -311,90 +423,100 @@ function RecentBookings({ bookings }) {
         </Link>
       </div>
 
-      <div className="hidden overflow-x-auto border-t border-border/70 md:block">
-        <table className="w-full min-w-[900px] text-left">
-          <thead className="bg-muted/45">
-            <tr className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-              <th className="px-6 py-3">Customer</th>
-              <th className="px-4 py-3">Package</th>
-              <th className="px-4 py-3">Event date</th>
-              <th className="px-4 py-3 text-right">Total amount</th>
-              <th className="px-4 py-3">Booking status</th>
-              <th className="px-4 py-3">Payment</th>
-              <th className="px-4 py-3">Details</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border/70">
+      {bookings.length === 0 ? (
+        <p className="border-t border-border/70 p-8 text-center text-sm text-muted-foreground">
+          No bookings are available yet.
+        </p>
+      ) : (
+        <>
+          <div className="hidden overflow-x-auto border-t border-border/70 md:block">
+            <table className="w-full min-w-[900px] text-left">
+              <thead className="bg-muted/45">
+                <tr className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                  <th className="px-6 py-3">Customer</th>
+                  <th className="px-4 py-3">Package</th>
+                  <th className="px-4 py-3">Event date</th>
+                  <th className="px-4 py-3 text-right">Total amount</th>
+                  <th className="px-4 py-3">Booking status</th>
+                  <th className="px-4 py-3">Payment</th>
+                  <th className="px-4 py-3">Details</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/70">
+                {bookings.map((booking) => (
+                  <tr key={booking.bookingId} className="text-sm">
+                    <td className="px-6 py-4">
+                      <p className="font-medium text-foreground">{booking.customerName}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {booking.bookingId}
+                      </p>
+                    </td>
+                    <td className="max-w-52 truncate px-4 py-4 text-muted-foreground">
+                      {booking.packageName}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-4 text-muted-foreground">
+                      {formatDate(booking.eventDate)}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-4 text-right font-medium tabular-nums text-foreground">
+                      {formatCurrency(booking.totalAmount)}
+                    </td>
+                    <td className="px-4 py-4">
+                      <StatusBadge styles={bookingStatusStyles}>
+                        {booking.bookingStatus}
+                      </StatusBadge>
+                    </td>
+                    <td className="px-4 py-4">
+                      <StatusBadge styles={paymentStatusStyles}>
+                        {booking.paymentStatus}
+                      </StatusBadge>
+                    </td>
+                    <td className="px-4 py-4">
+                      <BookingDetailsLink booking={booking} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="space-y-3 border-t border-border/70 p-4 md:hidden">
             {bookings.map((booking) => (
-              <tr key={booking.id} className="text-sm">
-                <td className="px-6 py-4">
-                  <p className="font-medium text-foreground">{booking.customer}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{booking.id}</p>
-                </td>
-                <td className="max-w-52 truncate px-4 py-4 text-muted-foreground">
+              <article
+                key={booking.bookingId}
+                className="rounded-xl border border-border/70 bg-background/70 p-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-foreground">
+                      {booking.customerName}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {booking.bookingId} · {formatDate(booking.eventDate)}
+                    </p>
+                  </div>
+                  <p className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
+                    {formatCurrency(booking.totalAmount)}
+                  </p>
+                </div>
+                <p className="mt-3 truncate text-sm text-muted-foreground">
                   {booking.packageName}
-                </td>
-                <td className="whitespace-nowrap px-4 py-4 text-muted-foreground">
-                  {formatDate(booking.eventDate)}
-                </td>
-                <td className="whitespace-nowrap px-4 py-4 text-right font-medium tabular-nums text-foreground">
-                  {formatCurrency(booking.amount)}
-                </td>
-                <td className="px-4 py-4">
+                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
                   <StatusBadge styles={bookingStatusStyles}>
                     {booking.bookingStatus}
                   </StatusBadge>
-                </td>
-                <td className="px-4 py-4">
                   <StatusBadge styles={paymentStatusStyles}>
                     {booking.paymentStatus}
                   </StatusBadge>
-                </td>
-                <td className="px-4 py-4">
-                  <BookingDetailsLink booking={booking} />
-                </td>
-              </tr>
+                  <span className="ml-auto">
+                    <BookingDetailsLink booking={booking} />
+                  </span>
+                </div>
+              </article>
             ))}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="space-y-3 border-t border-border/70 p-4 md:hidden">
-        {bookings.map((booking) => (
-          <article
-            key={booking.id}
-            className="rounded-xl border border-border/70 bg-background/70 p-4"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-foreground">
-                  {booking.customer}
-                </p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {booking.id} · {formatDate(booking.eventDate)}
-                </p>
-              </div>
-              <p className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
-                {formatCurrency(booking.amount)}
-              </p>
-            </div>
-            <p className="mt-3 truncate text-sm text-muted-foreground">
-              {booking.packageName}
-            </p>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <StatusBadge styles={bookingStatusStyles}>
-                {booking.bookingStatus}
-              </StatusBadge>
-              <StatusBadge styles={paymentStatusStyles}>
-                {booking.paymentStatus}
-              </StatusBadge>
-              <span className="ml-auto">
-                <BookingDetailsLink booking={booking} />
-              </span>
-            </div>
-          </article>
-        ))}
-      </div>
+          </div>
+        </>
+      )}
     </section>
   );
 }
@@ -407,38 +529,53 @@ function PopularPackages({ packages }) {
         description="Packages customers book most often."
         icon={Package}
       />
-      <ul className="mt-5 divide-y divide-border/70">
-        {packages.map((item, index) => (
-          <li key={item.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-            <span className="w-5 shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">
-              {String(index + 1).padStart(2, "0")}
-            </span>
-            <div
-              role="img"
-              aria-label={`${item.name} package`}
-              className="size-14 shrink-0 rounded-xl bg-cover bg-center"
-              style={{
-                backgroundImage: `linear-gradient(0deg, rgb(29 48 36 / 10%), transparent), url("${item.image}")`,
-              }}
-            />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-foreground">{item.name}</p>
-              <p className="mt-1 truncate text-xs text-muted-foreground">{item.manager}</p>
-            </div>
-            <div className="shrink-0 text-right">
-              <p className="text-sm font-semibold tabular-nums text-foreground">
-                {numberFormatter.format(item.bookings)}
-              </p>
-              <p className="text-[10px] text-muted-foreground">bookings</p>
-            </div>
-          </li>
-        ))}
-      </ul>
+      {packages.length > 0 ? (
+        <ul className="mt-5 divide-y divide-border/70">
+          {packages.map((item, index) => (
+            <li
+              key={item.packageId}
+              className="flex items-center gap-3 py-3 first:pt-0 last:pb-0"
+            >
+              <span className="w-5 shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <div
+                role="img"
+                aria-label={`${item.packageName} package`}
+                className="size-14 shrink-0 rounded-xl bg-secondary bg-cover bg-center"
+                style={item.image ? {
+                  backgroundImage: `linear-gradient(0deg, rgb(29 48 36 / 10%), transparent), url("${item.image}")`,
+                } : undefined}
+              />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-foreground">
+                  {item.packageName}
+                </p>
+                <p className="mt-1 truncate text-xs text-muted-foreground">
+                  {item.managerName}
+                </p>
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="text-sm font-semibold tabular-nums text-foreground">
+                  {numberFormatter.format(item.totalBookings)}
+                </p>
+                <p className="text-[10px] text-muted-foreground">bookings</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-5 rounded-xl bg-muted/60 p-4 text-sm text-muted-foreground">
+          Package popularity will appear when bookings are created.
+        </p>
+      )}
     </section>
   );
 }
 
-function AwaitingPayment({ bookings }) {
+function AwaitingPayment({ pendingPayments }) {
+  const { bookings, count, totalAmount } = pendingPayments;
+
   return (
     <section className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm sm:p-6">
       <PanelHeader
@@ -446,28 +583,33 @@ function AwaitingPayment({ bookings }) {
         description="Completed bookings with an outstanding balance."
         icon={CreditCard}
         trailing={
-          <span className="shrink-0 rounded-full bg-accent/35 px-2.5 py-1 text-xs font-semibold text-foreground">
-            {bookings.length} due
-          </span>
+          <div className="shrink-0 text-right">
+            <p className="text-xs font-semibold text-foreground">
+              {numberFormatter.format(count)} due
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              {formatCurrency(totalAmount)}
+            </p>
+          </div>
         }
       />
       {bookings.length > 0 ? (
         <ul className="mt-5 divide-y divide-border/70">
           {bookings.map((booking) => (
             <li
-              key={booking.id}
+              key={booking.bookingId}
               className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
             >
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-foreground">
-                  {booking.customer}
+                  {booking.customerName}
                 </p>
                 <p className="mt-1 truncate text-xs text-muted-foreground">
                   {booking.packageName}
                 </p>
               </div>
               <p className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
-                {formatCurrency(booking.unpaidAmount)}
+                {formatCurrency(booking.totalAmount)}
               </p>
             </li>
           ))}
@@ -481,60 +623,207 @@ function AwaitingPayment({ bookings }) {
   );
 }
 
+function OverviewHeader() {
+  return (
+    <header>
+      <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
+        Platform performance
+      </p>
+      <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+        Admin Overview
+      </h1>
+      <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
+        A snapshot of marketplace activity, booking trends, and revenue across
+        CaterPro.
+      </p>
+    </header>
+  );
+}
+
+function OverviewLoading() {
+  return (
+    <div role="status" aria-live="polite" className="space-y-6">
+      <span className="sr-only">Loading admin overview</span>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        {Array.from({ length: 8 }, (_, index) => (
+          <div
+            key={index}
+            className="h-32 animate-pulse rounded-2xl border border-border/80 bg-card"
+          />
+        ))}
+      </div>
+      <div className="grid gap-5 xl:grid-cols-2">
+        <div className="h-80 animate-pulse rounded-2xl border border-border/80 bg-card" />
+        <div className="h-80 animate-pulse rounded-2xl border border-border/80 bg-card" />
+      </div>
+      <div className="h-64 animate-pulse rounded-2xl border border-border/80 bg-card" />
+    </div>
+  );
+}
+
+function OverviewError({ message, onRetry }) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-col gap-4 rounded-2xl border border-destructive/25 bg-destructive/5 p-5 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div>
+        <h2 className="text-sm font-semibold text-foreground">
+          Overview data couldn&apos;t load
+        </h2>
+        <p className="mt-1 text-sm leading-5 text-muted-foreground">{message}</p>
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        onClick={onRetry}
+        className="gap-2 self-start sm:self-auto"
+      >
+        <RefreshCw size={15} aria-hidden="true" />
+        Retry
+      </Button>
+    </div>
+  );
+}
+
 export default function AdminOverview() {
+  const [overview, setOverview] = useState(null);
+  const [loadState, setLoadState] = useState({ status: "loading", message: "" });
+  const [retryCount, setRetryCount] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadOverview() {
+      try {
+        const result = await apiRequest("/admin/overview", {
+          authenticated: true,
+          signal: controller.signal,
+        });
+        if (!isOverviewPayload(result)) {
+          throw new ApiError("The CaterPro API returned invalid overview data.");
+        }
+        setOverview(result);
+        setLoadState({ status: "success", message: "" });
+      } catch (error) {
+        if (error?.name === "AbortError" || controller.signal.aborted) return;
+        setLoadState({
+          status: "error",
+          message: error instanceof Error
+            ? error.message
+            : "Unable to load the admin overview.",
+        });
+      }
+    }
+
+    loadOverview();
+    return () => controller.abort();
+  }, [retryCount]);
+
+  function retryLoading() {
+    setLoadState({ status: "loading", message: "" });
+    setRetryCount((count) => count + 1);
+  }
+
+  const metrics = overview
+    ? [
+        {
+          label: "Total Customers",
+          value: overview.totalCustomers,
+          detail: "Registered customer accounts",
+          icon: "customers",
+        },
+        {
+          label: "Total Catering Managers",
+          value: overview.totalManagers,
+          detail: "Registered marketplace managers",
+          icon: "managers",
+        },
+        {
+          label: "Total Packages",
+          value: overview.totalPackages,
+          detail: "Catering packages on the platform",
+          icon: "packages",
+        },
+        {
+          label: "Total Bookings",
+          value: overview.totalBookings,
+          detail: "Across all booking statuses",
+          icon: "bookings",
+        },
+        {
+          label: "Completed Events",
+          value: overview.completedEvents,
+          detail: "Events marked as completed",
+          icon: "completed",
+        },
+        {
+          label: "Total Revenue Received",
+          value: overview.totalRevenue,
+          detail: "Payments marked as paid",
+          icon: "revenue",
+          format: "currency",
+        },
+        {
+          label: "Pending Payments",
+          value: overview.pendingPayments.totalAmount,
+          detail: `${numberFormatter.format(overview.pendingPayments.count)} completed bookings due`,
+          icon: "payments",
+          format: "currency",
+        },
+      ]
+    : [];
+
   return (
     <div className="space-y-7">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
-            Platform performance
-          </p>
-          <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-            Admin Overview
-          </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-            A snapshot of marketplace activity, booking trends, and revenue across
-            CaterPro.
-          </p>
-        </div>
-        <span className="inline-flex min-h-8 items-center self-start rounded-full border border-border bg-card px-3 text-xs font-medium text-muted-foreground">
-          Sample data
-        </span>
-      </header>
+      <OverviewHeader />
+      {loadState.status === "loading" && <OverviewLoading />}
+      {loadState.status === "error" && (
+        <OverviewError message={loadState.message} onRetry={retryLoading} />
+      )}
+      {loadState.status === "success" && overview && (
+        <>
+          <section aria-label="Platform statistics">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+              {metrics.map((metric) => (
+                <MetricCard key={metric.label} metric={metric} />
+              ))}
+            </div>
+          </section>
 
-      <section aria-label="Platform statistics">
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
-          {adminOverviewData.metrics.map((metric) => (
-            <MetricCard key={metric.label} metric={metric} />
-          ))}
-        </div>
-      </section>
+          <section
+            aria-label="Platform analytics"
+            className="grid gap-5 xl:grid-cols-2"
+          >
+            <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm sm:p-6">
+              <PanelHeader
+                title="Monthly Revenue"
+                description="Revenue received across the last twelve event months."
+                icon={Banknote}
+              />
+              <MonthlyRevenueChart data={overview.monthlyRevenue} />
+            </div>
+            <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm sm:p-6">
+              <PanelHeader
+                title="Booking Status Distribution"
+                description="Bookings grouped by their current status."
+                icon={ClipboardList}
+              />
+              <BookingStatusChart data={overview.bookingStatusDistribution} />
+            </div>
+          </section>
 
-      <section aria-label="Platform analytics" className="grid gap-5 xl:grid-cols-2">
-        <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm sm:p-6">
-          <PanelHeader
-            title="Monthly Revenue"
-            description="Revenue received over the last six months."
-            icon={Banknote}
-          />
-          <MonthlyRevenueChart data={adminOverviewData.monthlyRevenue} />
-        </div>
-        <div className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm sm:p-6">
-          <PanelHeader
-            title="Booking Status Distribution"
-            description="Bookings grouped by their current status."
-            icon={ClipboardList}
-          />
-          <BookingStatusChart data={adminOverviewData.bookingStatuses} />
-        </div>
-      </section>
+          <RecentBookings bookings={overview.recentBookings} />
 
-      <RecentBookings bookings={adminOverviewData.recentBookings} />
-
-      <section aria-label="Packages and payments" className="grid gap-5 xl:grid-cols-2">
-        <PopularPackages packages={adminOverviewData.popularPackages} />
-        <AwaitingPayment bookings={awaitingPaymentBookings} />
-      </section>
+          <section
+            aria-label="Packages and payments"
+            className="grid gap-5 xl:grid-cols-2"
+          >
+            <PopularPackages packages={overview.popularPackages} />
+            <AwaitingPayment pendingPayments={overview.pendingPayments} />
+          </section>
+        </>
+      )}
     </div>
   );
 }
