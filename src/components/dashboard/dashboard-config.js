@@ -1,6 +1,8 @@
 import {
   Boxes,
+  CalendarDays,
   ClipboardList,
+  CreditCard,
   LayoutDashboard,
   PackageSearch,
   Settings,
@@ -14,42 +16,44 @@ import {
 export const dashboardRoles = {
   admin: {
     label: "Administrator",
-    path: "/admin/dashboard",
+    path: "/dashboard/admin",
     title: "Platform overview",
     description:
       "A central workspace for keeping CaterPro's catering marketplace organized.",
     navigation: [
-      { label: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
-      { label: "Categories", href: "/admin/categories", icon: Boxes },
-      { label: "Packages", href: "/admin/packages", icon: Utensils },
-      { label: "Customers", href: "/admin/customers", icon: UsersRound },
-      { label: "Settings", href: "/admin/settings", icon: Settings },
+      { label: "Dashboard", href: "/dashboard/admin", icon: LayoutDashboard },
+      { label: "Categories", href: "/dashboard/admin/categories", icon: Boxes },
+      { label: "Packages", href: "/dashboard/admin/packages", icon: Utensils },
+      { label: "Customers", href: "/dashboard/admin/customers", icon: UsersRound },
+      { label: "Settings", href: "/dashboard/admin/settings", icon: Settings },
     ],
   },
-  caterer: {
+  manager: {
     label: "Catering Manager",
-    path: "/caterer/dashboard",
+    path: "/dashboard/manager",
     title: "Manager workspace",
     description:
       "Manage your catering presence and keep your packages ready for customers.",
     navigation: [
-      { label: "Dashboard", href: "/caterer/dashboard", icon: LayoutDashboard },
-      { label: "My packages", href: "/caterer/packages", icon: Utensils },
-      { label: "Orders", href: "/caterer/orders", icon: ClipboardList },
-      { label: "Profile", href: "/caterer/profile", icon: UserRound },
+      { label: "Overview", href: "/dashboard/manager", icon: LayoutDashboard },
+      { label: "Manage Packages", href: "/dashboard/manager/packages", icon: Utensils },
+      { label: "Booking Requests", href: "/dashboard/manager/bookings", icon: ClipboardList },
+      { label: "Manage Events", href: "/dashboard/manager/events", icon: CalendarDays },
+      { label: "Payments & Revenue", href: "/dashboard/manager/payments", icon: CreditCard },
+      { label: "Profile", href: "/dashboard/manager/profile", icon: UserRound },
     ],
   },
   customer: {
     label: "Customer",
-    path: "/customer/dashboard",
+    path: "/dashboard/customer",
     title: "Your CaterPro",
     description:
       "Explore catering options and keep your event planning in one place.",
     navigation: [
-      { label: "Dashboard", href: "/customer/dashboard", icon: LayoutDashboard },
-      { label: "My orders", href: "/customer/orders", icon: ClipboardList },
-      { label: "Saved packages", href: "/customer/saved", icon: Star },
-      { label: "Account", href: "/customer/account", icon: UserRound },
+      { label: "Dashboard", href: "/dashboard/customer", icon: LayoutDashboard },
+      { label: "My orders", href: "/dashboard/customer/orders", icon: ClipboardList },
+      { label: "Saved packages", href: "/dashboard/customer/saved", icon: Star },
+      { label: "Account", href: "/dashboard/customer/account", icon: UserRound },
       { label: "Browse catering", href: "/packages", icon: PackageSearch },
     ],
   },
@@ -78,16 +82,26 @@ export const dashboardSections = {
       icon: Settings,
     },
   },
-  caterer: {
+  manager: {
     packages: {
       title: "My packages",
       description: "Keep your catering packages up to date.",
       icon: Utensils,
     },
-    orders: {
-      title: "Orders",
-      description: "Review the latest activity for your catering business.",
+    bookings: {
+      title: "Booking Requests",
+      description: "Review incoming requests from customers.",
       icon: ClipboardList,
+    },
+    events: {
+      title: "Manage Events",
+      description: "Track preparation and progress for confirmed events.",
+      icon: CalendarDays,
+    },
+    payments: {
+      title: "Payments & Revenue",
+      description: "Review payment records and verified revenue.",
+      icon: CreditCard,
     },
     profile: {
       title: "Business profile",
@@ -116,6 +130,6 @@ export const dashboardSections = {
 
 export const roleIcons = {
   admin: ShieldCheck,
-  caterer: Utensils,
+  manager: Utensils,
   customer: UserRound,
 };

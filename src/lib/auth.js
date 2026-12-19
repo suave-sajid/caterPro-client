@@ -1,10 +1,29 @@
 import "server-only";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { betterAuth } from "better-auth";
-import { jwt } from "better-auth/plugins";
+import { admin as adminPlugin, createAccessControl, jwt } from "better-auth/plugins";
 import { MongoClient } from "mongodb";
 
 const globalForAuth = globalThis;
+const userManagementAccess = createAccessControl({
+  user: ["set-role", "ban"],
+});
+const adminRole = userManagementAccess.newRole({
+  user: ["set-role", "ban"],
+});
+const regularRole = userManagementAccess.newRole({ user: [] });
+const userRoles = {
+  Admin: adminRole,
+  admin: adminRole,
+  Customer: regularRole,
+  customer: regularRole,
+  "Catering Manager": regularRole,
+  "catering manager": regularRole,
+  "catering-manager": regularRole,
+  catering_manager: regularRole,
+  Manager: regularRole,
+  manager: regularRole,
+};
 
 function getRequiredEnv(name) {
   const value = process.env[name];
@@ -58,21 +77,18 @@ function createAuth() {
       enabled: true,
     },
     ...(socialProviders ? { socialProviders } : {}),
-    user: {
-      additionalFields: {
-        role: {
-          type: "string",
-          required: false,
-          defaultValue: "Customer",
-          input: false,
-        },
-      },
-    },
     session: {
       expiresIn: 60 * 60 * 24 * 7,
       updateAge: 60 * 60 * 24,
     },
-    plugins: [jwt()],
+    plugins: [
+      adminPlugin({
+        defaultRole: "Customer",
+        adminRoles: ["Admin", "admin"],
+        roles: userRoles,
+      }),
+      jwt(),
+    ],
   });
 }
 

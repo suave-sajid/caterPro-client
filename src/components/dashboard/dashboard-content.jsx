@@ -75,8 +75,8 @@ export function DashboardSection({ role, section }) {
           This area is ready for live CaterPro data
         </h2>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-          The current API does not provide {content.title.toLowerCase()} dashboard
-          records yet, so no sample data or invented statistics are shown.
+          The current API does not provide {content.title.toLowerCase()} records,
+          so no sample data or invented statistics are shown.
         </p>
       </section>
     </div>

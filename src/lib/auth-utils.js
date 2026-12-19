@@ -1,7 +1,7 @@
 const roleDashboardPaths = {
-  admin: "/admin/dashboard",
-  caterer: "/caterer/dashboard",
-  customer: "/customer/dashboard",
+  admin: "/dashboard/admin",
+  manager: "/dashboard/manager",
+  customer: "/dashboard/customer",
 };
 
 export function getUserRoleKey(role) {
@@ -14,11 +14,10 @@ export function getUserRoleKey(role) {
     return "admin";
   }
   if (
-    normalizedRole === "caterer" ||
     normalizedRole === "manager" ||
     normalizedRole === "cateringmanager"
   ) {
-    return "caterer";
+    return "manager";
   }
   if (normalizedRole === "customer") {
     return "customer";
