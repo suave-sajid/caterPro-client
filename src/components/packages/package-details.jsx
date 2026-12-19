@@ -162,16 +162,14 @@ function BookingSummary({ cateringPackage }) {
           included menu items
         </p>
       </div>
-      <button
-        type="button"
-        disabled
-        className="inline-flex min-h-12 w-full cursor-not-allowed items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground opacity-65"
+      <Link
+        href={`/packages/${encodeURIComponent(cateringPackage._id)}/book`}
+        className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
       >
         Book This Package
-      </button>
+      </Link>
       <p className="mt-3 text-center text-xs leading-5 text-muted-foreground">
-        Online booking is unavailable until a login and booking workflow is
-        connected.
+        Submit an event request with no advance payment required.
       </p>
       <div className="mt-5 rounded-xl border border-border bg-muted/50 p-4">
         <h3 className="text-sm font-semibold text-foreground">
