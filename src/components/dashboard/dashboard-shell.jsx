@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronDown, ChevronRight, LogOut, Menu, X } from "lucide-react";
+import { ChevronDown, ChevronRight, LogOut, Menu, Moon, Sun, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import { applyStoredTheme, toggleTheme } from "@/lib/theme";
 import { dashboardRoles, roleIcons } from "./dashboard-config";
 
 function Brand() {
@@ -54,7 +55,7 @@ function UserAvatar({ user, size = "size-9" }) {
   );
 }
 
-function SidebarNavigation({ role, pathname, onNavigate }) {
+function SidebarNavigation({ role, pathname, onNavigate, onLogout, logoutPending }) {
   const roleDetails = dashboardRoles[role];
   const RoleIcon = roleIcons[role];
 
@@ -74,22 +75,25 @@ function SidebarNavigation({ role, pathname, onNavigate }) {
         <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
           Workspace
         </p>
-        {roleDetails.navigation.map(({ label, href, icon: Icon }) => {
+        {roleDetails.navigation.map(({ label, href, icon: Icon, external }) => {
           const isActive =
             pathname === href ||
             (href !== roleDetails.path && pathname.startsWith(`${href}/`));
+          const linkClassName = `group flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors ${
+            isActive
+              ? "bg-primary text-primary-foreground shadow-sm"
+              : "text-muted-foreground hover:bg-muted hover:text-foreground"
+          }`;
 
           return (
             <Link
               key={href}
               href={href}
+              target={external ? "_blank" : undefined}
+              rel={external ? "noreferrer" : undefined}
               onClick={onNavigate}
               aria-current={isActive ? "page" : undefined}
-              className={`group flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors ${
-                isActive
-                  ? "bg-primary text-primary-foreground shadow-sm"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
-              }`}
+              className={linkClassName}
             >
               <Icon size={18} aria-hidden="true" />
               <span>{label}</span>
@@ -97,6 +101,17 @@ function SidebarNavigation({ role, pathname, onNavigate }) {
             </Link>
           );
         })}
+        {role === "admin" && (
+          <button
+            type="button"
+            onClick={onLogout}
+            disabled={logoutPending}
+            className="group flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60"
+          >
+            <LogOut size={18} aria-hidden="true" />
+            <span>{logoutPending ? "Signing out..." : "Logout"}</span>
+          </button>
+        )}
       </nav>
 
       <div className="border-t border-border/70 p-4">
@@ -129,10 +144,8 @@ function Breadcrumbs({ role, pathname }) {
   );
 }
 
-function ProfileMenu({ user, role }) {
+function ProfileMenu({ user, role, onLogout, logoutPending }) {
   const [open, setOpen] = useState(false);
-  const [logoutPending, setLogoutPending] = useState(false);
-  const router = useRouter();
 
   useEffect(() => {
     function closeOnEscape(event) {
@@ -142,30 +155,6 @@ function ProfileMenu({ user, role }) {
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, []);
-
-  async function handleLogout() {
-    if (logoutPending) return;
-    setLogoutPending(true);
-    try {
-      const { error } = await authClient.signOut();
-      if (error) {
-        toast.error(error.message || "We couldn't sign you out. Please try again.");
-        return;
-      }
-      toast.success("You've been signed out.");
-      router.replace("/");
-      router.refresh();
-    } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "We couldn't sign you out. Please try again.",
-      );
-    } finally {
-      setLogoutPending(false);
-      setOpen(false);
-    }
-  }
 
   return (
     <div className="relative">
@@ -198,7 +187,10 @@ function ProfileMenu({ user, role }) {
           <button
             type="button"
             role="menuitem"
-            onClick={handleLogout}
+            onClick={() => {
+              setOpen(false);
+              onLogout();
+            }}
             disabled={logoutPending}
             className="mt-1 flex min-h-10 w-full items-center gap-2 rounded-xl px-3 text-left text-sm text-foreground transition-colors hover:bg-muted disabled:opacity-60"
           >
@@ -213,12 +205,47 @@ function ProfileMenu({ user, role }) {
 
 export default function DashboardShell({ children, role, user }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [logoutPending, setLogoutPending] = useState(false);
+
+  useEffect(() => {
+    applyStoredTheme();
+  }, []);
+
+  async function handleLogout() {
+    if (logoutPending) return;
+    setLogoutPending(true);
+    try {
+      const { error } = await authClient.signOut();
+      if (error) {
+        toast.error(error.message || "We couldn't sign you out. Please try again.");
+        return;
+      }
+      toast.success("You've been signed out.");
+      router.replace("/");
+      router.refresh();
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "We couldn't sign you out. Please try again.",
+      );
+    } finally {
+      setLogoutPending(false);
+      setMobileSidebarOpen(false);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-background lg:flex">
       <aside className="hidden w-64 shrink-0 border-r border-border/70 bg-card lg:fixed lg:inset-y-0 lg:flex">
-        <SidebarNavigation role={role} pathname={pathname} />
+        <SidebarNavigation
+          role={role}
+          pathname={pathname}
+          onLogout={handleLogout}
+          logoutPending={logoutPending}
+        />
       </aside>
 
       {mobileSidebarOpen && (
@@ -248,6 +275,8 @@ export default function DashboardShell({ children, role, user }) {
               role={role}
               pathname={pathname}
               onNavigate={() => setMobileSidebarOpen(false)}
+              onLogout={handleLogout}
+              logoutPending={logoutPending}
             />
           </aside>
         </div>
@@ -274,7 +303,24 @@ export default function DashboardShell({ children, role, user }) {
             </Button>
             <Breadcrumbs role={role} pathname={pathname} />
           </div>
-          <ProfileMenu user={user} role={role} />
+          <div className="flex shrink-0 items-center gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Toggle dark mode"
+              onClick={toggleTheme}
+            >
+              <Sun size={18} aria-hidden="true" className="hidden dark:block" />
+              <Moon size={18} aria-hidden="true" className="block dark:hidden" />
+            </Button>
+            <ProfileMenu
+              user={user}
+              role={role}
+              onLogout={handleLogout}
+              logoutPending={logoutPending}
+            />
+          </div>
         </header>
         <main className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-7 sm:py-10 lg:px-10">
           {children}

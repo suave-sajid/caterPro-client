@@ -1,5 +1,5 @@
-import { DashboardHome } from "@/components/dashboard/dashboard-content";
+import AdminOverview from "@/components/admin/admin-overview";
 
 export default function AdminDashboardPage() {
-  return <DashboardHome role="admin" />;
+  return <AdminOverview />;
 }

@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { getRoleDashboardPath } from "@/lib/auth-utils";
+import { applyStoredTheme, toggleTheme } from "@/lib/theme";
 
 const links = [
   { label: "Home", href: "/" },
@@ -84,22 +85,8 @@ export default function Navbar() {
   const dashboardPath = getRoleDashboardPath(user?.role);
 
   useEffect(() => {
-    const storedTheme = window.localStorage.getItem("caterpro-theme");
-    const prefersDark = window.matchMedia(
-      "(prefers-color-scheme: dark)",
-    ).matches;
-    const nextTheme = storedTheme || (prefersDark ? "dark" : "light");
-
-    document.documentElement.classList.toggle("dark", nextTheme === "dark");
+    applyStoredTheme();
   }, []);
-
-  function toggleTheme() {
-    const nextTheme = document.documentElement.classList.contains("dark")
-      ? "light"
-      : "dark";
-    document.documentElement.classList.toggle("dark", nextTheme === "dark");
-    window.localStorage.setItem("caterpro-theme", nextTheme);
-  }
 
   function closeMenus() {
     setMobileOpen(false);

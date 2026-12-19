@@ -1,8 +1,10 @@
 import {
   Boxes,
   CalendarDays,
+  ChefHat,
   ClipboardList,
   CreditCard,
+  ExternalLink,
   LayoutDashboard,
   PackageSearch,
   Settings,
@@ -21,11 +23,14 @@ export const dashboardRoles = {
     description:
       "A central workspace for keeping CaterPro's catering marketplace organized.",
     navigation: [
-      { label: "Dashboard", href: "/dashboard/admin", icon: LayoutDashboard },
-      { label: "Categories", href: "/dashboard/admin/categories", icon: Boxes },
-      { label: "Packages", href: "/dashboard/admin/packages", icon: Utensils },
+      { label: "Overview", href: "/dashboard/admin", icon: LayoutDashboard },
+      { label: "Catering Managers", href: "/dashboard/admin/managers", icon: UsersRound },
       { label: "Customers", href: "/dashboard/admin/customers", icon: UsersRound },
-      { label: "Settings", href: "/dashboard/admin/settings", icon: Settings },
+      { label: "Catering Packages", href: "/dashboard/admin/packages", icon: ChefHat },
+      { label: "Categories", href: "/dashboard/admin/categories", icon: Boxes },
+      { label: "All Bookings", href: "/dashboard/admin/bookings", icon: ClipboardList },
+      { label: "Transactions", href: "/dashboard/admin/transactions", icon: CreditCard },
+      { label: "Visit Website", href: "/", icon: ExternalLink, external: true },
     ],
   },
   manager: {
