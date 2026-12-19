@@ -1,5 +1,6 @@
-import Hero from "@/components/hero";
-import Navbar from "@/components/navbar";
+import Hero from "@/components/navbar/hero";
+import Navbar from "@/components/navbar/navbar";
+import FeaturedPackages from "@/components/packages/featured-packages";
 
 export default function Home() {
   return (
@@ -7,6 +8,7 @@ export default function Home() {
       <Navbar />
       <main>
         <Hero />
+        <FeaturedPackages />
       </main>
     </>
   );
