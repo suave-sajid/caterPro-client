@@ -1,5 +1,5 @@
-import { DashboardSection } from "@/components/dashboard/dashboard-content";
+import AdminPackages from "@/components/admin/admin-packages";
 
 export default function AdminPackagesPage() {
-  return <DashboardSection role="admin" section="packages" />;
+  return <AdminPackages />;
 }

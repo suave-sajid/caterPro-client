@@ -1,5 +1,5 @@
-import { DashboardSection } from "@/components/dashboard/dashboard-content";
+import AdminCategories from "@/components/admin/admin-categories";
 
 export default function AdminCategoriesPage() {
-  return <DashboardSection role="admin" section="categories" />;
+  return <AdminCategories />;
 }
