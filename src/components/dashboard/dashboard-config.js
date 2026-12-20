@@ -59,7 +59,7 @@ export const dashboardRoles = {
       { label: "Explore Packages", href: "/packages", icon: PackageSearch },
       { label: "My Bookings", href: "/dashboard/customer/orders", icon: ClipboardList },
       { label: "Payment History", href: "/dashboard/customer/payments", icon: CreditCard },
-      { label: "My Profile", href: "/dashboard/customer/account", icon: UserRound },
+      { label: "My Profile", href: "/dashboard/customer/profile", icon: UserRound },
     ],
   },
 };

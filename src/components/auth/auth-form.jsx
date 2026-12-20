@@ -7,6 +7,10 @@ import { ArrowRight, Check, LoaderCircle, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import {
+  resizeProfileImage,
+  validateProfileImage,
+} from "@/lib/profile-image";
+import {
   getRoleDashboardPath,
   getSafeInternalPath,
 } from "@/lib/auth-utils";
@@ -14,7 +18,6 @@ import AuthShell from "@/components/auth/auth-shell";
 import PasswordInput from "@/components/auth/password-input";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const maxProfileImageSize = 5 * 1024 * 1024;
 const passwordRules = [
   { label: "At least 8 characters", test: (value) => value.length >= 8 },
   { label: "One uppercase letter", test: (value) => /[A-Z]/.test(value) },
@@ -49,39 +52,6 @@ function getAuthErrorMessage(error, isRegister) {
   }
 
   return error?.message || "We couldn't complete your request. Please try again.";
-}
-
-function validateProfileImage(file) {
-  if (!file.type.startsWith("image/")) {
-    return "Choose an image file.";
-  }
-  if (file.size > maxProfileImageSize) {
-    return "Choose an image smaller than 5 MB.";
-  }
-  return "";
-}
-
-async function resizeProfileImage(file) {
-  const bitmap = await createImageBitmap(file);
-  const maxDimension = 512;
-  const scale = Math.min(
-    1,
-    maxDimension / Math.max(bitmap.width, bitmap.height),
-  );
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-
-  try {
-    const context = canvas.getContext("2d");
-    if (!context) {
-      throw new Error("Image processing is unavailable in this browser.");
-    }
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", 0.82);
-  } finally {
-    bitmap.close();
-  }
 }
 
 function GoogleMark() {
