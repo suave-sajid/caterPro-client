@@ -21,6 +21,7 @@ import {
   PackageDetailsCard,
   PaymentInformationCard,
 } from "./booking-details-components";
+import CustomerReviewForm from "./customer-review-form";
 
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
 const BOOKING_STATUSES = ["pending", "confirmed", "rejected", "completed", "cancelled"];
@@ -406,6 +407,11 @@ export default function CustomerBookingDetails({ bookingId }) {
       </div>
 
       <PaymentInformationCard booking={booking} payment={payment} />
+      <CustomerReviewForm
+        key={booking.id}
+        bookingId={booking.id}
+        bookingStatus={booking.bookingStatus}
+      />
 
       <CancelBookingDialog
         booking={selectedBooking}
