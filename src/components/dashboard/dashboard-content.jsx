@@ -35,7 +35,7 @@ export function DashboardHome({ role }) {
           </div>
           {role === "customer" && (
             <Link
-              href="/packages"
+              href="/dashboard/customer/packages"
               className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/85 sm:w-auto"
             >
               Explore catering

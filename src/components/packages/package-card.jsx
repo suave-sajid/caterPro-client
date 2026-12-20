@@ -28,12 +28,17 @@ export default function PackageCard({
   cateringPackage,
   categoryName,
   index = 0,
+  packageBasePath = "/packages",
+  returnQuery = "",
 }) {
   const shouldReduceMotion = useReducedMotion();
   const imageUrl = getImageUrl(cateringPackage.images);
   const packageId = String(cateringPackage._id);
   const price = Number(cateringPackage.pricePerPerson);
   const minimumGuests = Number(cateringPackage.minimumGuestCount);
+  const detailsHref = `${packageBasePath}/${encodeURIComponent(packageId)}${
+    returnQuery ? `?${returnQuery}` : ""
+  }`;
 
   return (
     <motion.article
@@ -101,7 +106,7 @@ export default function PackageCard({
         </div>
 
         <Link
-          href={`/packages/${encodeURIComponent(packageId)}`}
+          href={detailsHref}
           className="mt-5 inline-flex min-h-11 items-center justify-center rounded-full border border-border text-sm font-semibold text-foreground transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           View Details

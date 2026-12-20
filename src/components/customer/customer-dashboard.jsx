@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Banknote,
@@ -11,6 +12,7 @@ import {
   RefreshCw,
   Sparkles,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ApiError, apiRequest } from "@/lib/api-client";
 import {
@@ -82,6 +84,7 @@ const metrics = [
 ];
 
 export default function CustomerDashboard() {
+  const router = useRouter();
   const [overview, setOverview] = useState(null);
   const [loadState, setLoadState] = useState({ status: "loading", message: "" });
   const [retryCount, setRetryCount] = useState(0);
@@ -102,6 +105,13 @@ export default function CustomerDashboard() {
         setLoadState({ status: "success", message: "" });
       } catch (error) {
         if (error?.name === "AbortError" || controller.signal.aborted) return;
+        if (error instanceof ApiError && error.status === 401) {
+          toast.error("Your sign-in has expired. Please sign in again.");
+          router.push(
+            `/login?returnTo=${encodeURIComponent("/dashboard/customer")}`,
+          );
+          return;
+        }
         setLoadState({
           status: "error",
           message: error instanceof Error
@@ -113,7 +123,7 @@ export default function CustomerDashboard() {
 
     loadOverview();
     return () => controller.abort();
-  }, [retryCount]);
+  }, [retryCount, router]);
 
   function retryLoading() {
     setLoadState({ status: "loading", message: "" });
@@ -138,7 +148,7 @@ export default function CustomerDashboard() {
             </p>
           </div>
           <Link
-            href="/packages"
+            href="/dashboard/customer/packages"
             className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:-translate-y-0.5 hover:bg-primary/90"
           >
             Explore packages

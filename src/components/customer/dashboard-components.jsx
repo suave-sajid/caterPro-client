@@ -131,7 +131,7 @@ export function RecentBookings({ bookings }) {
           </p>
         </div>
         <Link
-          href="/dashboard/customer/orders"
+          href="/dashboard/customer/bookings"
           className="inline-flex min-h-9 items-center gap-1.5 self-start rounded-lg px-3 text-xs font-semibold text-primary transition-colors hover:bg-primary/8 sm:self-auto"
         >
           All bookings
@@ -180,9 +180,16 @@ export function RecentBookings({ bookings }) {
                             onClick={() => toggleDetails(booking.id)}
                             className="gap-1.5 text-xs text-primary"
                           >
-                            {isOpen ? "Hide details" : "View details"}
+                            {isOpen ? "Hide summary" : "Quick summary"}
                             {isOpen ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
                           </Button>
+                          <Link
+                            href={`/dashboard/customer/bookings/${encodeURIComponent(booking.id)}`}
+                            className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-primary transition-colors hover:bg-primary/8"
+                          >
+                            View details
+                            <ArrowUpRight size={13} aria-hidden="true" />
+                          </Link>
                         </td>
                       </tr>
                       {isOpen && (
@@ -233,9 +240,16 @@ export function RecentBookings({ bookings }) {
                     onClick={() => toggleDetails(booking.id)}
                     className="gap-1.5 px-0 text-xs text-primary hover:bg-transparent"
                   >
-                    {isOpen ? "Hide details" : "View details"}
+                    {isOpen ? "Hide summary" : "Quick summary"}
                     {isOpen ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
                   </Button>
+                  <Link
+                    href={`/dashboard/customer/bookings/${encodeURIComponent(booking.id)}`}
+                    className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-primary transition-colors hover:bg-primary/8"
+                  >
+                    View details
+                    <ArrowUpRight size={13} aria-hidden="true" />
+                  </Link>
                   {isOpen && (
                     <div id={`mobile-booking-details-${booking.id}`}>
                       <BookingDetails booking={booking} />
@@ -275,7 +289,7 @@ export function DashboardEmptyState() {
         Your catering plans will appear here once you request a package.
       </p>
       <Link
-        href="/packages"
+        href="/dashboard/customer/packages"
         className="mt-5 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/85"
       >
         Explore packages

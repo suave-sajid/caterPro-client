@@ -256,7 +256,7 @@ function MetricCard({ metric }) {
   );
 }
 
-function RevenueAnalyticsChart({ data }) {
+export function RevenueAnalyticsChart({ data }) {
   if (!data.length || data.every((item) => item.revenue === 0)) {
     return (
       <EmptyState

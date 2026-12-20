@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   CalendarDays,
   Check,
@@ -477,7 +478,8 @@ function BookingConfirmation({ confirmation, pending, onCancel, onConfirm }) {
   );
 }
 
-export default function ManagerBookings() {
+export default function ManagerBookings({ initialBookingId = null }) {
+  const router = useRouter();
   const [page, setPage] = useState(1);
   const [draft, setDraft] = useState({
     search: "",
@@ -498,7 +500,7 @@ export default function ManagerBookings() {
     error: "",
   });
   const [reloadKey, setReloadKey] = useState(0);
-  const [selectedBookingId, setSelectedBookingId] = useState(null);
+  const [selectedBookingId, setSelectedBookingId] = useState(initialBookingId);
   const [detailsRetry, setDetailsRetry] = useState(0);
   const [detailsState, setDetailsState] = useState({
     status: "loading",
@@ -583,6 +585,15 @@ export default function ManagerBookings() {
   function openBooking(id) {
     setDetailsState({ status: "loading", booking: null, error: "" });
     setSelectedBookingId(id);
+  }
+
+  function closeBookingDetails() {
+    setSelectedBookingId(null);
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("bookingId")) return;
+    url.searchParams.delete("bookingId");
+    router.replace(`${url.pathname}${url.search}${url.hash}`, { scroll: false });
   }
 
   function retryDetails() {
@@ -795,7 +806,7 @@ export default function ManagerBookings() {
       {selectedBookingId && (
         <BookingDetails
           state={detailsState}
-          onClose={() => setSelectedBookingId(null)}
+          onClose={closeBookingDetails}
           onRetry={retryDetails}
           onChooseAction={(type, booking) => setConfirmation({ type, booking })}
           actionPending={actionPending}

@@ -11,10 +11,8 @@ import {
   Utensils,
 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
+import { apiRequest } from "@/lib/api-client";
 
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000/api/v1"
-).replace(/\/+$/, "");
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
 const currencyFormatter = new Intl.NumberFormat("en-BD", {
   style: "currency",
@@ -31,37 +29,6 @@ function getHttpImageUrl(value) {
   } catch {
     return null;
   }
-}
-
-async function fetchApiData(url, signal) {
-  let response;
-
-  try {
-    response = await fetch(url, {
-      headers: { Accept: "application/json" },
-      signal,
-    });
-  } catch (error) {
-    if (error.name === "AbortError") throw error;
-    throw new Error("Unable to connect to the catering service.");
-  }
-
-  let payload;
-  try {
-    payload = await response.json();
-  } catch {
-    throw new Error("The catering service returned an invalid response.");
-  }
-
-  if (!response.ok || payload?.success !== true) {
-    const error = new Error(
-      payload?.message || "The catering service returned an error.",
-    );
-    error.status = response.status;
-    throw error;
-  }
-
-  return payload.data;
 }
 
 function PackageLoadingSkeleton() {
@@ -86,35 +53,65 @@ function PackageLoadingSkeleton() {
 }
 
 function PackageImage({ images, name }) {
-  const imageUrl = Array.isArray(images)
-    ? images.map(getHttpImageUrl).find(Boolean)
-    : null;
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const imageUrls = Array.isArray(images)
+    ? images.map(getHttpImageUrl).filter(Boolean)
+    : [];
+  const imageUrl = imageUrls[selectedIndex] || imageUrls[0] || null;
 
   return (
-    <div className="relative aspect-[16/10] overflow-hidden rounded-3xl bg-secondary shadow-[0_18px_50px_rgba(29,48,36,0.12)] sm:aspect-[16/9]">
-      {imageUrl ? (
+    <div>
+      <div className="relative aspect-[16/10] overflow-hidden rounded-3xl bg-secondary shadow-[0_18px_50px_rgba(29,48,36,0.12)] sm:aspect-[16/9]">
+        {imageUrl ? (
+          <div
+            role="img"
+            aria-label={`${name} catering package`}
+            className="absolute inset-0 bg-cover bg-center"
+            style={{ backgroundImage: `url("${imageUrl}")` }}
+          />
+        ) : (
+          <div
+            role="img"
+            aria-label={`No image available for ${name}`}
+            className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[radial-gradient(ellipse_at_top_right,var(--color-accent),transparent_65%),linear-gradient(145deg,var(--color-secondary),var(--color-background))] text-muted-foreground"
+          >
+            <ImageOff size={34} strokeWidth={1.4} aria-hidden="true" />
+            <span className="text-sm font-medium">Image unavailable</span>
+          </div>
+        )}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/25 to-transparent" />
+      </div>
+      {imageUrls.length > 1 && (
         <div
-          role="img"
-          aria-label={`${name} catering package`}
-          className="absolute inset-0 bg-cover bg-center"
-          style={{ backgroundImage: `url("${imageUrl}")` }}
-        />
-      ) : (
-        <div
-          role="img"
-          aria-label={`No image available for ${name}`}
-          className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[radial-gradient(ellipse_at_top_right,var(--color-accent),transparent_65%),linear-gradient(145deg,var(--color-secondary),var(--color-background))] text-muted-foreground"
+          role="group"
+          aria-label={`${name} package photos`}
+          className="mt-3 flex gap-3 overflow-x-auto pb-1"
         >
-          <ImageOff size={34} strokeWidth={1.4} aria-hidden="true" />
-          <span className="text-sm font-medium">Image unavailable</span>
+          {imageUrls.map((url, index) => (
+            <button
+              key={`${url}-${index}`}
+              type="button"
+              aria-label={`Show package photo ${index + 1}`}
+              aria-pressed={selectedIndex === index}
+              onClick={() => setSelectedIndex(index)}
+              className={`relative size-16 shrink-0 overflow-hidden rounded-xl border-2 bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                selectedIndex === index ? "border-primary" : "border-transparent"
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className="absolute inset-0 bg-cover bg-center"
+                style={{ backgroundImage: `url("${url}")` }}
+              />
+            </button>
+          ))}
         </div>
       )}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/25 to-transparent" />
     </div>
   );
 }
 
-function BookingSummary({ cateringPackage }) {
+function BookingSummary({ cateringPackage, bookingHref }) {
   const price = Number(cateringPackage.pricePerPerson);
 
   return (
@@ -163,7 +160,7 @@ function BookingSummary({ cateringPackage }) {
         </p>
       </div>
       <Link
-        href={`/packages/${encodeURIComponent(cateringPackage._id)}/book`}
+        href={bookingHref}
         className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
       >
         Book This Package
@@ -228,7 +225,7 @@ function MenuItemCard({ item }) {
   );
 }
 
-function PackageNotFound() {
+function PackageNotFound({ listingHref }) {
   return (
     <div className="mx-auto max-w-2xl px-5 py-24 text-center sm:px-8">
       <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-800 dark:text-amber-300">
@@ -241,7 +238,7 @@ function PackageNotFound() {
         It may have been removed or is no longer available.
       </p>
       <Link
-        href="/packages"
+        href={listingHref}
         className="mt-7 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
       >
         <ArrowLeft size={16} aria-hidden="true" />
@@ -251,7 +248,11 @@ function PackageNotFound() {
   );
 }
 
-export default function PackageDetails({ packageId }) {
+export default function PackageDetails({
+  packageId,
+  basePath = "/packages",
+  listingHref = basePath,
+}) {
   const shouldReduceMotion = useReducedMotion();
   const validPackageId = OBJECT_ID_PATTERN.test(packageId);
   const [retryNumber, setRetryNumber] = useState(0);
@@ -270,11 +271,10 @@ export default function PackageDetails({ packageId }) {
     async function loadPackage() {
       try {
         const [cateringPackage, categories] = await Promise.all([
-          fetchApiData(
-            `${API_BASE_URL}/packages/${encodeURIComponent(packageId)}`,
-            controller.signal,
-          ),
-          fetchApiData(`${API_BASE_URL}/categories`, controller.signal),
+          apiRequest(`/packages/${encodeURIComponent(packageId)}`, {
+            signal: controller.signal,
+          }),
+          apiRequest("/categories", { signal: controller.signal }),
         ]);
 
         if (
@@ -327,7 +327,9 @@ export default function PackageDetails({ packageId }) {
   }, [packageId, retryNumber, validPackageId]);
 
   if (state.status === "loading") return <PackageLoadingSkeleton />;
-  if (state.status === "notFound") return <PackageNotFound />;
+  if (state.status === "notFound") {
+    return <PackageNotFound listingHref={listingHref} />;
+  }
 
   if (state.status === "error") {
     return (
@@ -357,6 +359,8 @@ export default function PackageDetails({ packageId }) {
   }
 
   const cateringPackage = state.cateringPackage;
+  const customerDashboard = basePath.startsWith("/dashboard/customer");
+  const bookHref = `/packages/${encodeURIComponent(cateringPackage._id)}/book`;
   const menuItems = Array.isArray(cateringPackage.menuItems)
     ? cateringPackage.menuItems
     : [];
@@ -377,17 +381,20 @@ export default function PackageDetails({ packageId }) {
         <nav aria-label="Breadcrumb" className="mb-7 text-xs text-muted-foreground">
           <ol className="flex flex-wrap items-center gap-2">
             <li>
-              <Link href="/" className="transition-colors hover:text-foreground">
-                Home
+              <Link
+                href={customerDashboard ? "/dashboard/customer" : "/"}
+                className="transition-colors hover:text-foreground"
+              >
+                {customerDashboard ? "Customer dashboard" : "Home"}
               </Link>
             </li>
             <li aria-hidden="true">/</li>
             <li>
               <Link
-                href="/packages"
+                href={listingHref}
                 className="transition-colors hover:text-foreground"
               >
-                Catering Packages
+                {customerDashboard ? "Explore Packages" : "Catering Packages"}
               </Link>
             </li>
             <li aria-hidden="true">/</li>
@@ -471,7 +478,10 @@ export default function PackageDetails({ packageId }) {
             )}
 
             <div className="mt-8 lg:hidden">
-              <BookingSummary cateringPackage={cateringPackage} />
+              <BookingSummary
+                cateringPackage={cateringPackage}
+                bookingHref={bookHref}
+              />
             </div>
 
             <section
@@ -525,7 +535,10 @@ export default function PackageDetails({ packageId }) {
           </main>
 
           <aside className="sticky top-24 hidden space-y-5 lg:block">
-            <BookingSummary cateringPackage={cateringPackage} />
+            <BookingSummary
+              cateringPackage={cateringPackage}
+              bookingHref={bookHref}
+            />
           </aside>
         </div>
       </div>

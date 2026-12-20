@@ -142,7 +142,10 @@ function SidebarNavigation({
 
 function Breadcrumbs({ role, pathname }) {
   const roleDetails = dashboardRoles[role];
-  const activeItem = roleDetails.navigation.find((item) => item.href === pathname);
+  const activeItem = roleDetails.navigation.find(
+    (item) => item.href === pathname
+      || (item.href !== roleDetails.path && pathname.startsWith(`${item.href}/`)),
+  );
   const currentLabel = activeItem?.label || "Dashboard";
 
   return (

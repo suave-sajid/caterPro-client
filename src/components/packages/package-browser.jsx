@@ -12,39 +12,10 @@ import {
 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import PackageCard from "@/components/packages/package-card";
+import { apiRequest } from "@/lib/api-client";
 
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000/api/v1"
-).replace(/\/+$/, "");
 const PAGE_SIZE = 12;
 const SEARCH_DEBOUNCE_MS = 350;
-
-async function fetchApiData(url, signal) {
-  let response;
-
-  try {
-    response = await fetch(url, {
-      headers: { Accept: "application/json" },
-      signal,
-    });
-  } catch (error) {
-    if (error.name === "AbortError") throw error;
-    throw new Error("Unable to connect to the catering service.");
-  }
-
-  let payload;
-  try {
-    payload = await response.json();
-  } catch {
-    throw new Error("The catering service returned an invalid response.");
-  }
-
-  if (!response.ok || payload?.success !== true) {
-    throw new Error(payload?.message || "The catering service returned an error.");
-  }
-
-  return payload.data;
-}
 
 function isInvalidPriceRange(minPrice, maxPrice) {
   return (
@@ -77,15 +48,28 @@ function PackageSkeleton() {
   );
 }
 
-export default function PackageBrowser({ initialCategoryId = "" }) {
+export default function PackageBrowser({
+  initialFilters = {},
+  packageBasePath = "/packages",
+  customerDashboard = false,
+}) {
   const shouldReduceMotion = useReducedMotion();
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [categoryId, setCategoryId] = useState(initialCategoryId);
-  const [minPrice, setMinPrice] = useState("");
-  const [maxPrice, setMaxPrice] = useState("");
-  const [sort, setSort] = useState("price_asc");
-  const [page, setPage] = useState(1);
+  const initialSort = ["price_asc", "price_desc", "newest"].includes(
+    initialFilters.sort,
+  ) ? initialFilters.sort : "price_asc";
+  const parsedPage = Number(initialFilters.page);
+  const initialPage = Number.isInteger(parsedPage) && parsedPage > 0
+    ? parsedPage
+    : 1;
+  const [search, setSearch] = useState(initialFilters.search || "");
+  const [debouncedSearch, setDebouncedSearch] = useState(
+    initialFilters.search || "",
+  );
+  const [categoryId, setCategoryId] = useState(initialFilters.categoryId || "");
+  const [minPrice, setMinPrice] = useState(initialFilters.minPrice || "");
+  const [maxPrice, setMaxPrice] = useState(initialFilters.maxPrice || "");
+  const [sort, setSort] = useState(initialSort);
+  const [page, setPage] = useState(initialPage);
   const [retryNumber, setRetryNumber] = useState(0);
   const [categoriesState, setCategoriesState] = useState({
     status: "loading",
@@ -115,10 +99,9 @@ export default function PackageBrowser({ initialCategoryId = "" }) {
 
     async function loadCategories() {
       try {
-        const categories = await fetchApiData(
-          `${API_BASE_URL}/categories`,
-          controller.signal,
-        );
+        const categories = await apiRequest("/categories", {
+          signal: controller.signal,
+        });
         if (!Array.isArray(categories)) {
           throw new Error("The catering service returned an unexpected response.");
         }
@@ -160,10 +143,9 @@ export default function PackageBrowser({ initialCategoryId = "" }) {
       if (maxPrice !== "") query.set("maxPrice", maxPrice);
 
       try {
-        const result = await fetchApiData(
-          `${API_BASE_URL}/packages?${query.toString()}`,
-          controller.signal,
-        );
+        const result = await apiRequest(`/packages?${query.toString()}`, {
+          signal: controller.signal,
+        });
 
         if (
           !Array.isArray(result?.items)
@@ -174,9 +156,12 @@ export default function PackageBrowser({ initialCategoryId = "" }) {
           throw new Error("The catering service returned an unexpected response.");
         }
 
+        const publishedPackages = result.items.filter(
+          (cateringPackage) => cateringPackage.status === "published",
+        );
         setPackagesState({
-          status: result.items.length ? "success" : "empty",
-          packages: result.items,
+          status: publishedPackages.length ? "success" : "empty",
+          packages: publishedPackages,
           pagination: result.pagination,
           error: "",
         });
@@ -212,6 +197,50 @@ export default function PackageBrowser({ initialCategoryId = "" }) {
   );
   const totalCount = packagesState.pagination?.totalCount ?? 0;
   const totalPages = packagesState.pagination?.totalPages ?? 0;
+  const returnQueryParams = new URLSearchParams();
+  if (search.trim()) returnQueryParams.set("search", search.trim());
+  if (categoryId) returnQueryParams.set("categoryId", categoryId);
+  if (minPrice !== "") returnQueryParams.set("minPrice", minPrice);
+  if (maxPrice !== "") returnQueryParams.set("maxPrice", maxPrice);
+  if (sort !== "price_asc") returnQueryParams.set("sort", sort);
+  if (page > 1) returnQueryParams.set("page", String(page));
+  const returnQuery = returnQueryParams.toString();
+
+  function updateFilterUrl(nextFilters) {
+    const url = new URL(window.location.href);
+    const filterValues = {
+      search,
+      categoryId,
+      minPrice,
+      maxPrice,
+      sort,
+      page,
+      ...nextFilters,
+    };
+
+    for (const key of ["search", "categoryId", "minPrice", "maxPrice"]) {
+      const value = String(filterValues[key] || "").trim();
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+
+    if (filterValues.sort && filterValues.sort !== "price_asc") {
+      url.searchParams.set("sort", filterValues.sort);
+    } else {
+      url.searchParams.delete("sort");
+    }
+    if (Number(filterValues.page) > 1) {
+      url.searchParams.set("page", String(filterValues.page));
+    } else {
+      url.searchParams.delete("page");
+    }
+
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+  }
 
   function markLoading(rangeIsInvalid = invalidPriceRange) {
     setPackagesState((current) => ({
@@ -225,24 +254,14 @@ export default function PackageBrowser({ initialCategoryId = "" }) {
     setCategoryId(value);
     setPage(1);
     markLoading();
-
-    const url = new URL(window.location.href);
-    if (value) {
-      url.searchParams.set("categoryId", value);
-    } else {
-      url.searchParams.delete("categoryId");
-    }
-    window.history.replaceState(
-      window.history.state,
-      "",
-      `${url.pathname}${url.search}${url.hash}`,
-    );
+    updateFilterUrl({ categoryId: value, page: 1 });
   }
 
   function setMinimumPrice(value) {
     const nextInvalid = isInvalidPriceRange(value, maxPrice);
     setMinPrice(value);
     setPage(1);
+    updateFilterUrl({ minPrice: value, page: 1 });
     if (!nextInvalid) markLoading(false);
   }
 
@@ -250,6 +269,7 @@ export default function PackageBrowser({ initialCategoryId = "" }) {
     const nextInvalid = isInvalidPriceRange(minPrice, value);
     setMaxPrice(value);
     setPage(1);
+    updateFilterUrl({ maxPrice: value, page: 1 });
     if (!nextInvalid) markLoading(false);
   }
 
@@ -261,19 +281,19 @@ export default function PackageBrowser({ initialCategoryId = "" }) {
     setMaxPrice("");
     setSort("price_asc");
     setPage(1);
+    updateFilterUrl({
+      search: "",
+      categoryId: "",
+      minPrice: "",
+      maxPrice: "",
+      sort: "price_asc",
+      page: 1,
+    });
     setPackagesState((current) => ({
       ...current,
       status: "loading",
       error: "",
     }));
-
-    const url = new URL(window.location.href);
-    url.searchParams.delete("categoryId");
-    window.history.replaceState(
-      window.history.state,
-      "",
-      `${url.pathname}${url.search}${url.hash}`,
-    );
   }
 
   function retryLoading() {
@@ -298,15 +318,15 @@ export default function PackageBrowser({ initialCategoryId = "" }) {
             <ol className="flex items-center gap-2">
               <li>
                 <Link
-                  href="/"
+                  href={customerDashboard ? "/dashboard/customer" : "/"}
                   className="transition-colors hover:text-foreground"
                 >
-                  Home
+                  {customerDashboard ? "Customer dashboard" : "Home"}
                 </Link>
               </li>
               <li aria-hidden="true">/</li>
               <li aria-current="page" className="font-medium text-foreground">
-                Catering Packages
+                {customerDashboard ? "Explore Packages" : "Catering Packages"}
               </li>
             </ol>
           </nav>
@@ -314,7 +334,7 @@ export default function PackageBrowser({ initialCategoryId = "" }) {
             Thoughtfully prepared for your gathering
           </p>
           <h1 className="mt-3 font-serif text-4xl font-medium tracking-[-0.055em] text-foreground sm:text-5xl">
-            Catering Packages
+            {customerDashboard ? "Explore Packages" : "Catering Packages"}
           </h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
             Find a menu that fits your occasion, guest list, and budget.
@@ -355,11 +375,13 @@ export default function PackageBrowser({ initialCategoryId = "" }) {
                   value={search}
                   maxLength={100}
                   onChange={(event) => {
-                    setSearch(event.target.value);
+                    const value = event.target.value;
+                    setSearch(value);
                     setPage(1);
                     markLoading();
+                    updateFilterUrl({ search: value, page: 1 });
                   }}
-                  placeholder="Search by name"
+                  placeholder="Search package names"
                   className="min-h-11 w-full rounded-xl border border-input bg-background pl-10 pr-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/75 focus:border-ring focus:ring-2 focus:ring-ring/20"
                 />
               </div>
@@ -433,7 +455,7 @@ export default function PackageBrowser({ initialCategoryId = "" }) {
                 htmlFor="package-sort"
                 className="mb-1.5 block text-xs font-medium text-muted-foreground"
               >
-                Sort by price
+                Sort results
               </label>
               <select
                 id="package-sort"
@@ -442,11 +464,13 @@ export default function PackageBrowser({ initialCategoryId = "" }) {
                   setSort(event.target.value);
                   setPage(1);
                   markLoading();
+                  updateFilterUrl({ sort: event.target.value, page: 1 });
                 }}
                 className="min-h-11 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-2 focus:ring-ring/20"
               >
                 <option value="price_asc">Low to High</option>
                 <option value="price_desc">High to Low</option>
+                <option value="newest">Newest</option>
               </select>
             </div>
 
@@ -466,9 +490,16 @@ export default function PackageBrowser({ initialCategoryId = "" }) {
             </p>
           )}
           {categoriesState.status === "error" && (
-            <p role="alert" className="mt-3 text-sm text-destructive">
-              Categories couldn&apos;t load: {categoriesState.error}
-            </p>
+            <div role="alert" className="mt-3 flex flex-wrap items-center gap-2 text-sm text-destructive">
+              <span>Categories couldn&apos;t load: {categoriesState.error}</span>
+              <button
+                type="button"
+                onClick={retryLoading}
+                className="font-semibold underline underline-offset-2"
+              >
+                Try again
+              </button>
+            </div>
           )}
         </section>
 
@@ -532,6 +563,8 @@ export default function PackageBrowser({ initialCategoryId = "" }) {
                   String(cateringPackage.categoryId),
                 )}
                 index={index}
+                packageBasePath={packageBasePath}
+                returnQuery={returnQuery}
               />
             ))}
           </motion.div>
@@ -589,6 +622,7 @@ export default function PackageBrowser({ initialCategoryId = "" }) {
               disabled={page <= 1}
               onClick={() => {
                 setPage((current) => current - 1);
+                updateFilterUrl({ page: page - 1 });
                 markLoading();
               }}
               className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
@@ -604,6 +638,7 @@ export default function PackageBrowser({ initialCategoryId = "" }) {
               disabled={page >= totalPages}
               onClick={() => {
                 setPage((current) => current + 1);
+                updateFilterUrl({ page: page + 1 });
                 markLoading();
               }}
               className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"

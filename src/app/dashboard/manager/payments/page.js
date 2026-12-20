@@ -1,5 +1,5 @@
-import { DashboardSection } from "@/components/dashboard/dashboard-content";
+import ManagerPayments from "@/components/manager/manager-payments";
 
 export default function ManagerPaymentsPage() {
-  return <DashboardSection role="manager" section="payments" />;
+  return <ManagerPayments />;
 }

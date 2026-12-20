@@ -56,8 +56,8 @@ export const dashboardRoles = {
       "Explore catering options and keep your event planning in one place.",
     navigation: [
       { label: "Overview", href: "/dashboard/customer", icon: LayoutDashboard },
-      { label: "Explore Packages", href: "/packages", icon: PackageSearch },
-      { label: "My Bookings", href: "/dashboard/customer/orders", icon: ClipboardList },
+      { label: "Explore Packages", href: "/dashboard/customer/packages", icon: PackageSearch },
+      { label: "My Bookings", href: "/dashboard/customer/bookings", icon: ClipboardList },
       { label: "Payment History", href: "/dashboard/customer/payments", icon: CreditCard },
       { label: "My Profile", href: "/dashboard/customer/profile", icon: UserRound },
     ],

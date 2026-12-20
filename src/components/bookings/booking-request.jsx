@@ -237,7 +237,7 @@ export default function BookingRequest({ packageId }) {
       });
       toast.dismiss(notificationId);
       toast.success("Booking request received. We’ll be in touch soon.");
-      router.push("/dashboard/customer/orders");
+      router.push("/dashboard/customer/bookings");
     } catch (error) {
       toast.dismiss(notificationId);
       if (error instanceof ApiError && error.status === 401) {
