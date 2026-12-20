@@ -55,7 +55,14 @@ function UserAvatar({ user, size = "size-9" }) {
   );
 }
 
-function SidebarNavigation({ role, pathname, onNavigate, onLogout, logoutPending }) {
+function SidebarNavigation({
+  role,
+  user,
+  pathname,
+  onNavigate,
+  onLogout,
+  logoutPending,
+}) {
   const roleDetails = dashboardRoles[role];
   const RoleIcon = roleIcons[role];
 
@@ -101,7 +108,7 @@ function SidebarNavigation({ role, pathname, onNavigate, onLogout, logoutPending
             </Link>
           );
         })}
-        {role === "admin" && (
+        {(role === "admin" || role === "customer") && (
           <button
             type="button"
             onClick={onLogout}
@@ -115,9 +122,19 @@ function SidebarNavigation({ role, pathname, onNavigate, onLogout, logoutPending
       </nav>
 
       <div className="border-t border-border/70 p-4">
-        <p className="text-xs leading-5 text-muted-foreground">
-          Thoughtful catering, made simple.
-        </p>
+        {role === "customer" ? (
+          <div className="flex items-center gap-3 rounded-xl bg-muted/50 p-3">
+            <UserAvatar user={user} size="size-10" />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-foreground">{user.name}</p>
+              <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+            </div>
+          </div>
+        ) : (
+          <p className="text-xs leading-5 text-muted-foreground">
+            Thoughtful catering, made simple.
+          </p>
+        )}
       </div>
     </div>
   );
@@ -242,6 +259,7 @@ export default function DashboardShell({ children, role, user }) {
       <aside className="hidden w-64 shrink-0 border-r border-border/70 bg-card lg:fixed lg:inset-y-0 lg:flex">
         <SidebarNavigation
           role={role}
+          user={user}
           pathname={pathname}
           onLogout={handleLogout}
           logoutPending={logoutPending}
@@ -273,6 +291,7 @@ export default function DashboardShell({ children, role, user }) {
             </div>
             <SidebarNavigation
               role={role}
+              user={user}
               pathname={pathname}
               onNavigate={() => setMobileSidebarOpen(false)}
               onLogout={handleLogout}

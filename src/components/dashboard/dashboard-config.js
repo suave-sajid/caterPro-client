@@ -51,15 +51,15 @@ export const dashboardRoles = {
   customer: {
     label: "Customer",
     path: "/dashboard/customer",
-    title: "Your CaterPro",
+    title: "Overview",
     description:
       "Explore catering options and keep your event planning in one place.",
     navigation: [
-      { label: "Dashboard", href: "/dashboard/customer", icon: LayoutDashboard },
-      { label: "My orders", href: "/dashboard/customer/orders", icon: ClipboardList },
-      { label: "Saved packages", href: "/dashboard/customer/saved", icon: Star },
-      { label: "Account", href: "/dashboard/customer/account", icon: UserRound },
-      { label: "Browse catering", href: "/packages", icon: PackageSearch },
+      { label: "Overview", href: "/dashboard/customer", icon: LayoutDashboard },
+      { label: "Explore Packages", href: "/packages", icon: PackageSearch },
+      { label: "My Bookings", href: "/dashboard/customer/orders", icon: ClipboardList },
+      { label: "Payment History", href: "/dashboard/customer/payments", icon: CreditCard },
+      { label: "My Profile", href: "/dashboard/customer/account", icon: UserRound },
     ],
   },
 };
@@ -126,9 +126,14 @@ export const dashboardSections = {
       icon: Star,
     },
     account: {
-      title: "Account",
+      title: "My Profile",
       description: "Review your CaterPro account details.",
       icon: UserRound,
+    },
+    payments: {
+      title: "Payment History",
+      description: "Review payments for your CaterPro bookings.",
+      icon: CreditCard,
     },
   },
 };

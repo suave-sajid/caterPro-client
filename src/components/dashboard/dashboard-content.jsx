@@ -75,8 +75,9 @@ export function DashboardSection({ role, section }) {
           This area is ready for live CaterPro data
         </h2>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-          The current API does not provide {content.title.toLowerCase()} records,
-          so no sample data or invented statistics are shown.
+          {role === "customer"
+            ? "This section is ready for your live CaterPro data. No sample records are shown."
+            : `The current API does not provide ${content.title.toLowerCase()} records, so no sample data or invented statistics are shown.`}
         </p>
       </section>
     </div>
