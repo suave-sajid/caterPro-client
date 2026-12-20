@@ -36,16 +36,16 @@ export const dashboardRoles = {
   manager: {
     label: "Catering Manager",
     path: "/dashboard/manager",
-    title: "Manager workspace",
+    title: "Overview",
     description:
-      "Manage your catering presence and keep your packages ready for customers.",
+      "A dedicated workspace for managing your catering business on CaterPro.",
     navigation: [
       { label: "Overview", href: "/dashboard/manager", icon: LayoutDashboard },
-      { label: "Manage Packages", href: "/dashboard/manager/packages", icon: Utensils },
+      { label: "My Packages", href: "/dashboard/manager/packages", icon: Utensils },
       { label: "Booking Requests", href: "/dashboard/manager/bookings", icon: ClipboardList },
-      { label: "Manage Events", href: "/dashboard/manager/events", icon: CalendarDays },
+      { label: "Event Management", href: "/dashboard/manager/events", icon: CalendarDays },
       { label: "Payments & Revenue", href: "/dashboard/manager/payments", icon: CreditCard },
-      { label: "Profile", href: "/dashboard/manager/profile", icon: UserRound },
+      { label: "Business Profile", href: "/dashboard/manager/profile", icon: UserRound },
     ],
   },
   customer: {
@@ -89,7 +89,7 @@ export const dashboardSections = {
   },
   manager: {
     packages: {
-      title: "My packages",
+      title: "My Packages",
       description: "Keep your catering packages up to date.",
       icon: Utensils,
     },
@@ -99,7 +99,7 @@ export const dashboardSections = {
       icon: ClipboardList,
     },
     events: {
-      title: "Manage Events",
+      title: "Event Management",
       description: "Track preparation and progress for confirmed events.",
       icon: CalendarDays,
     },
@@ -109,7 +109,7 @@ export const dashboardSections = {
       icon: CreditCard,
     },
     profile: {
-      title: "Business profile",
+      title: "Business Profile",
       description: "Manage the details customers see about your business.",
       icon: UserRound,
     },

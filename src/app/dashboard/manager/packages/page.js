@@ -1,5 +1,5 @@
-import ManagerPackages from "@/components/manager/manager-packages";
+import { DashboardSection } from "@/components/dashboard/dashboard-content";
 
 export default function ManagerPackagesPage() {
-  return <ManagerPackages />;
+  return <DashboardSection role="manager" section="packages" />;
 }

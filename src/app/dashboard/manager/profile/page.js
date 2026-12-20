@@ -1,5 +1,5 @@
-import ManagerProfile from "@/components/manager/manager-profile";
+import { DashboardSection } from "@/components/dashboard/dashboard-content";
 
 export default function ManagerProfilePage() {
-  return <ManagerProfile />;
+  return <DashboardSection role="manager" section="profile" />;
 }

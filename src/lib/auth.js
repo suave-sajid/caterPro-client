@@ -87,7 +87,11 @@ function createAuth() {
         adminRoles: ["Admin", "admin"],
         roles: userRoles,
       }),
-      jwt(),
+      jwt({
+        jwt: {
+          definePayload: () => ({}),
+        },
+      }),
     ],
   });
 }
