@@ -459,6 +459,17 @@ export default function PackageDetails({ packageId }) {
               </div>
             </section>
 
+            {cateringPackage.additionalInformation && (
+              <section className="mt-8 rounded-2xl border border-border bg-card p-5 sm:p-7">
+                <h2 className="font-serif text-2xl font-medium tracking-[-0.04em] text-card-foreground">
+                  Additional information
+                </h2>
+                <p className="mt-4 whitespace-pre-line text-sm leading-7 text-muted-foreground">
+                  {cateringPackage.additionalInformation}
+                </p>
+              </section>
+            )}
+
             <div className="mt-8 lg:hidden">
               <BookingSummary cateringPackage={cateringPackage} />
             </div>

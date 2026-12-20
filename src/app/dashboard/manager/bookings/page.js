@@ -1,5 +1,5 @@
-import { DashboardSection } from "@/components/dashboard/dashboard-content";
+import ManagerBookings from "@/components/manager/manager-bookings";
 
 export default function ManagerBookingsPage() {
-  return <DashboardSection role="manager" section="bookings" />;
+  return <ManagerBookings />;
 }

@@ -2,16 +2,17 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  Archive,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   CirclePlus,
+  Eye,
   ImagePlus,
   LoaderCircle,
   Pencil,
   Plus,
   RefreshCw,
+  Search,
   Trash2,
   Utensils,
   X,
@@ -158,6 +159,15 @@ function PackageEditor({
   const [images, setImages] = useState(
     (cateringPackage?.images || []).join("\n"),
   );
+  const [menuItems, setMenuItems] = useState(
+    (cateringPackage?.menuItems || []).map((item) => ({
+      ...item,
+      name: item.name || "",
+      description: item.description || "",
+      foodCategory: item.foodCategory || "",
+      image: item.image || "",
+    })),
+  );
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -170,12 +180,25 @@ function PackageEditor({
     await onSave({
       name: String(formData.get("name") || "").trim(),
       description: String(formData.get("description") || "").trim(),
+      additionalInformation: String(formData.get("additionalInformation") || "").trim(),
       categoryId: String(formData.get("categoryId") || ""),
       pricePerPerson: Number(formData.get("pricePerPerson")),
       minimumGuestCount: Number(formData.get("minimumGuestCount")),
       images: imageList,
+      menuItems: menuItems.map((item) => ({
+        name: item.name.trim(),
+        description: item.description.trim(),
+        foodCategory: item.foodCategory.trim(),
+        ...(item.image.trim() ? { image: item.image.trim() } : {}),
+      })),
       status: String(formData.get("status") || "draft"),
     });
+  }
+
+  function updateMenuItem(index, field, value) {
+    setMenuItems((current) => current.map((item, itemIndex) => (
+      itemIndex === index ? { ...item, [field]: value } : item
+    )));
   }
 
   return (
@@ -234,7 +257,7 @@ function PackageEditor({
             required
           />
           <label className="block space-y-1.5">
-            <span className="text-sm font-medium text-foreground">Visibility</span>
+            <span className="text-sm font-medium text-foreground">Availability status</span>
             <select
               name="status"
               defaultValue={cateringPackage?.status === "published" ? "published" : "draft"}
@@ -254,6 +277,13 @@ function PackageEditor({
             className="sm:col-span-2"
           />
           <TextAreaField
+            label="Additional information"
+            name="additionalInformation"
+            defaultValue={cateringPackage?.additionalInformation || ""}
+            maxLength={5000}
+            className="sm:col-span-2"
+          />
+          <TextAreaField
             label="Package image URLs"
             value={images}
             onChange={(event) => setImages(event.target.value)}
@@ -261,9 +291,98 @@ function PackageEditor({
             className="sm:col-span-2"
           />
         </div>
+        <section className="space-y-4 rounded-2xl border border-border/80 bg-background p-4 sm:p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className="text-sm font-semibold text-foreground">Included menu items</h3>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                These items are stored inside this package.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setMenuItems((current) => [
+                ...current,
+                { name: "", description: "", foodCategory: "", image: "" },
+              ])}
+              disabled={pending || menuItems.length >= 100}
+              className="gap-2 self-start"
+            >
+              <Plus size={14} aria-hidden="true" />
+              Add menu item
+            </Button>
+          </div>
+          {menuItems.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border px-4 py-5 text-center text-sm text-muted-foreground">
+              No menu items added yet.
+            </p>
+          ) : (
+            <div className="space-y-4">
+              {menuItems.map((item, index) => (
+                <div
+                  key={item._id || index}
+                  className="grid gap-4 rounded-xl border border-border/70 bg-card p-4 sm:grid-cols-2"
+                >
+                  <TextField
+                    id={`package-menu-item-${index}-name`}
+                    label={`Item ${index + 1} name`}
+                    value={item.name}
+                    onChange={(event) => updateMenuItem(index, "name", event.target.value)}
+                    minLength={2}
+                    maxLength={100}
+                    required
+                  />
+                  <TextField
+                    id={`package-menu-item-${index}-category`}
+                    label="Food category"
+                    value={item.foodCategory}
+                    onChange={(event) => updateMenuItem(index, "foodCategory", event.target.value)}
+                    placeholder="Main, side, dessert"
+                    minLength={2}
+                    maxLength={80}
+                    required
+                  />
+                  <TextAreaField
+                    id={`package-menu-item-${index}-description`}
+                    label="Short description"
+                    value={item.description}
+                    onChange={(event) => updateMenuItem(index, "description", event.target.value)}
+                    maxLength={1000}
+                    required
+                    className="sm:col-span-2"
+                  />
+                  <TextField
+                    id={`package-menu-item-${index}-image`}
+                    label="Item image URL (optional)"
+                    type="url"
+                    value={item.image}
+                    onChange={(event) => updateMenuItem(index, "image", event.target.value)}
+                    placeholder="https://…"
+                  />
+                  <div className="flex items-end justify-end">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setMenuItems((current) => current.filter(
+                        (_menuItem, itemIndex) => itemIndex !== index,
+                      ))}
+                      disabled={pending}
+                      className="gap-2 text-destructive hover:text-destructive"
+                    >
+                      <Trash2 size={14} aria-hidden="true" />
+                      Remove item
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
         <p className="text-xs leading-5 text-muted-foreground">
-          The current API stores image URLs; it does not provide file uploads.
-          Menu items are managed separately after saving this package.
+          Images are entered as HTTP or HTTPS URLs; file uploads are not available.
         </p>
         {categories.length === 0 && (
           <p role="status" className="text-sm text-amber-800 dark:text-amber-200">
@@ -323,10 +442,11 @@ function MenuItemEditor({ item, error, pending, onClose, onSave }) {
           required
         />
         <TextAreaField
-          label="Description"
+          label="Short description"
           name="description"
           defaultValue={item?.description || ""}
           maxLength={1000}
+          required
         />
         <TextField
           label="Image URL (optional)"
@@ -459,7 +579,112 @@ function MenuItems({ cateringPackage, pending, onAdd, onEdit, onRemove }) {
   );
 }
 
-function PackageCard({ cateringPackage, categoryName, pending, onEdit, onArchive, onMenu }) {
+function PackageDetails({ cateringPackage, categoryName, onClose }) {
+  const image = cateringPackage.images?.[0];
+  const menuItems = Array.isArray(cateringPackage.menuItems)
+    ? cateringPackage.menuItems
+    : [];
+  const statusClass = statusStyles[cateringPackage.status] || statusStyles.draft;
+
+  return (
+    <DialogFrame title="Package details" onClose={onClose} wide>
+      <div className="space-y-5">
+        <div className="flex flex-col gap-4 sm:flex-row">
+          <div className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted">
+            {image ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={image} alt={cateringPackage.name} className="size-full object-cover" />
+            ) : (
+              <ImagePlus size={24} className="text-muted-foreground" aria-hidden="true" />
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-lg font-semibold text-foreground">{cateringPackage.name}</h3>
+              <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize ${statusClass}`}>
+                {cateringPackage.status}
+              </span>
+            </div>
+            <p className="mt-2 whitespace-pre-line text-sm leading-6 text-muted-foreground">
+              {cateringPackage.description}
+            </p>
+          </div>
+        </div>
+        <dl className="grid gap-3 rounded-xl bg-muted/50 p-4 sm:grid-cols-3">
+          <div>
+            <dt className="text-xs text-muted-foreground">Category</dt>
+            <dd className="mt-1 text-sm font-medium text-foreground">
+              {categoryName || "Category unavailable"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Price per person</dt>
+            <dd className="mt-1 text-sm font-medium text-foreground">
+              {getPrice(cateringPackage.pricePerPerson)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Minimum guests</dt>
+            <dd className="mt-1 text-sm font-medium text-foreground">
+              {Number(cateringPackage.minimumGuestCount).toLocaleString("en-BD")}
+            </dd>
+          </div>
+        </dl>
+        {cateringPackage.additionalInformation && (
+          <section className="space-y-2">
+            <h4 className="text-sm font-semibold text-foreground">Additional information</h4>
+            <p className="whitespace-pre-line rounded-xl border border-border/80 p-4 text-sm leading-6 text-muted-foreground">
+              {cateringPackage.additionalInformation}
+            </p>
+          </section>
+        )}
+        <section className="space-y-3">
+          <h4 className="text-sm font-semibold text-foreground">
+            Included menu items ({menuItems.length})
+          </h4>
+          {menuItems.length ? (
+            <ul className="divide-y divide-border rounded-xl border border-border/80 px-4">
+              {menuItems.map((item, index) => (
+                <li key={item._id || `${item.name}-${index}`} className="py-3 first:pt-4 last:pb-4">
+                  <div className="flex items-start gap-3">
+                    {item.image && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={item.image} alt="" className="size-12 shrink-0 rounded-lg object-cover" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-foreground">{item.name}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{item.foodCategory}</p>
+                      <p className="mt-1 text-sm leading-5 text-muted-foreground">
+                        {item.description || "No item description provided."}
+                      </p>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="rounded-xl border border-dashed border-border px-4 py-5 text-sm text-muted-foreground">
+              No menu items have been added to this package.
+            </p>
+          )}
+        </section>
+        <div className="flex justify-end border-t border-border pt-4">
+          <Button type="button" variant="outline" onClick={onClose}>Close</Button>
+        </div>
+      </div>
+    </DialogFrame>
+  );
+}
+
+function PackageCard({
+  cateringPackage,
+  categoryName,
+  pending,
+  onDetails,
+  onEdit,
+  onDelete,
+  onMenu,
+}) {
   const image = cateringPackage.images?.[0];
   const statusClass = statusStyles[cateringPackage.status] || statusStyles.draft;
 
@@ -492,7 +717,17 @@ function PackageCard({ cateringPackage, categoryName, pending, onEdit, onArchive
             <span>Minimum {Number(cateringPackage.minimumGuestCount).toLocaleString("en-BD")} guests</span>
           </div>
         </div>
-        <div className="flex shrink-0 items-start gap-2 sm:flex-col sm:items-end">
+        <div className="flex shrink-0 flex-wrap items-start gap-2 sm:flex-col sm:items-end">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onDetails}
+            className="gap-1.5"
+          >
+            <Eye size={13} aria-hidden="true" />
+            View details
+          </Button>
           <Button
             type="button"
             variant="outline"
@@ -509,12 +744,12 @@ function PackageCard({ cateringPackage, categoryName, pending, onEdit, onArchive
               type="button"
               variant="ghost"
               size="sm"
-              onClick={onArchive}
+              onClick={onDelete}
               disabled={pending}
               className="gap-1.5 text-destructive hover:text-destructive"
             >
-              <Archive size={13} aria-hidden="true" />
-              Archive
+              <Trash2 size={13} aria-hidden="true" />
+              Delete
             </Button>
           )}
         </div>
@@ -533,6 +768,9 @@ function PackageCard({ cateringPackage, categoryName, pending, onEdit, onArchive
 export default function ManagerPackages() {
   const [page, setPage] = useState(1);
   const [retry, setRetry] = useState(0);
+  const [searchDraft, setSearchDraft] = useState("");
+  const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
   const [packageState, setPackageState] = useState({
     status: "loading",
     items: [],
@@ -545,6 +783,7 @@ export default function ManagerPackages() {
     error: "",
   });
   const [packageEditor, setPackageEditor] = useState(null);
+  const [detailPackage, setDetailPackage] = useState(null);
   const [menuEditor, setMenuEditor] = useState(null);
   const [confirmation, setConfirmation] = useState(null);
   const [mutationState, setMutationState] = useState({
@@ -557,8 +796,15 @@ export default function ManagerPackages() {
 
     async function loadPackages() {
       try {
+        const query = new URLSearchParams({
+          page: String(page),
+          limit: String(PAGE_SIZE),
+          sort: "newest",
+        });
+        if (search) query.set("search", search);
+        if (categoryFilter) query.set("categoryId", categoryFilter);
         const result = await apiRequest(
-          `/packages/mine?page=${page}&limit=${PAGE_SIZE}&sort=newest`,
+          `/packages/mine?${query.toString()}`,
           { signal: controller.signal, authenticated: true },
         );
         if (!Array.isArray(result?.items) || !result?.pagination) {
@@ -583,7 +829,7 @@ export default function ManagerPackages() {
 
     loadPackages();
     return () => controller.abort();
-  }, [page, retry]);
+  }, [page, retry, search, categoryFilter]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -619,6 +865,19 @@ export default function ManagerPackages() {
   function reload() {
     setPackageState((current) => ({ ...current, status: "loading", error: "" }));
     setRetry((current) => current + 1);
+  }
+
+  function applyFilters(event) {
+    event.preventDefault();
+    setPage(1);
+    setSearch(searchDraft.trim());
+  }
+
+  function clearFilters() {
+    setSearchDraft("");
+    setSearch("");
+    setCategoryFilter("");
+    setPage(1);
   }
 
   async function savePackage(values) {
@@ -671,12 +930,12 @@ export default function ManagerPackages() {
     if (!confirmation) return;
     setMutationState({ pending: true, error: "" });
     try {
-      if (confirmation.type === "archive-package") {
+      if (confirmation.type === "delete-package") {
         await apiRequest(`/packages/${encodeURIComponent(confirmation.cateringPackage._id)}`, {
           method: "DELETE",
           authenticated: true,
         });
-        toast.success("Package archived.");
+        toast.success("Package deleted. Booking history is preserved.");
       } else {
         await apiRequest(
           `/packages/${encodeURIComponent(confirmation.cateringPackage._id)}/menu-items/${encodeURIComponent(confirmation.item._id)}`,
@@ -696,6 +955,7 @@ export default function ManagerPackages() {
 
   const pagination = packageState.pagination;
   const totalPages = Math.max(1, Number(pagination?.totalPages) || 1);
+  const hasFilters = Boolean(search || categoryFilter);
 
   return (
     <div className="space-y-7">
@@ -705,11 +965,10 @@ export default function ManagerPackages() {
             Catering Manager
           </p>
           <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-            Manage Packages
+            My Packages
           </h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Create and maintain your own catering packages, image links, availability,
-            and menu items.
+            Create and manage your catering packages, availability, and included menu items.
           </p>
         </div>
         <div className="flex gap-2 self-start sm:self-auto">
@@ -748,6 +1007,43 @@ export default function ManagerPackages() {
           Loading active categories…
         </p>
       )}
+      <form
+        onSubmit={applyFilters}
+        className="grid gap-3 rounded-2xl border border-border/80 bg-card p-4 sm:grid-cols-[minmax(0,1fr)_minmax(180px,0.65fr)_auto_auto] sm:items-end"
+      >
+        <TextField
+          label="Search packages"
+          type="search"
+          value={searchDraft}
+          onChange={(event) => setSearchDraft(event.target.value)}
+          placeholder="Search by package name"
+          maxLength={100}
+        />
+        <label className="block space-y-1.5">
+          <span className="text-sm font-medium text-foreground">Category</span>
+          <select
+            value={categoryFilter}
+            onChange={(event) => {
+              setCategoryFilter(event.target.value);
+              setPage(1);
+            }}
+            disabled={categoryState.status !== "success"}
+            className="min-h-10 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-60"
+          >
+            <option value="">All categories</option>
+            {categoryState.categories.map((category) => (
+              <option key={category._id} value={category._id}>{category.name}</option>
+            ))}
+          </select>
+        </label>
+        <Button type="submit" className="gap-2">
+          <Search size={15} aria-hidden="true" />
+          Search
+        </Button>
+        <Button type="button" variant="outline" onClick={clearFilters}>
+          Clear filters
+        </Button>
+      </form>
       {mutationState.error && !packageEditor && !menuEditor && !confirmation && (
         <ErrorNotice message={mutationState.error} />
       )}
@@ -762,20 +1058,28 @@ export default function ManagerPackages() {
             <Utensils size={22} aria-hidden="true" />
           </span>
           <h2 className="mt-4 text-lg font-semibold text-foreground">
-            No packages yet
+            {hasFilters ? "No packages match these filters" : "No packages yet"}
           </h2>
           <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
-            Create your first package to make it available for customers to discover.
+            {hasFilters
+              ? "Try another search or category to find a package."
+              : "Create your first package to make it available for customers to discover."}
           </p>
-          <Button
-            type="button"
-            onClick={() => setPackageEditor({ cateringPackage: null })}
-            disabled={categoryState.status !== "success"}
-            className="mt-5 gap-2"
-          >
-            <CirclePlus size={16} aria-hidden="true" />
-            Create package
-          </Button>
+          {hasFilters ? (
+            <Button type="button" variant="outline" onClick={clearFilters} className="mt-5">
+              Clear filters
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              onClick={() => setPackageEditor({ cateringPackage: null })}
+              disabled={categoryState.status !== "success"}
+              className="mt-5 gap-2"
+            >
+              <CirclePlus size={16} aria-hidden="true" />
+              Create package
+            </Button>
+          )}
         </section>
       )}
 
@@ -800,13 +1104,14 @@ export default function ManagerPackages() {
                 cateringPackage={cateringPackage}
                 categoryName={categoryNames.get(String(cateringPackage.categoryId))}
                 pending={mutationState.pending}
+                onDetails={() => setDetailPackage(cateringPackage)}
                 onEdit={() => {
                   setMutationState({ pending: false, error: "" });
                   setPackageEditor({ cateringPackage });
                 }}
-                onArchive={() => {
+                onDelete={() => {
                   setMutationState({ pending: false, error: "" });
-                  setConfirmation({ type: "archive-package", cateringPackage });
+                  setConfirmation({ type: "delete-package", cateringPackage });
                 }}
                 onMenu={(item) => {
                   if (item?.action === "remove") {
@@ -885,22 +1190,29 @@ export default function ManagerPackages() {
       {confirmation && (
         <ConfirmAction
           title={
-            confirmation.type === "archive-package"
-              ? "Archive this package?"
+            confirmation.type === "delete-package"
+              ? "Delete this package?"
               : "Remove this menu item?"
           }
           description={
-            confirmation.type === "archive-package"
-              ? "The API archives packages instead of permanently deleting them, preserving historical references. Customers will no longer see this package."
+            confirmation.type === "delete-package"
+              ? "This package will be archived instead of permanently erased, so historical booking records remain intact. Customers will no longer see it."
               : `Remove “${confirmation.item.name}” from “${confirmation.cateringPackage.name}”?`
           }
-          confirmLabel={confirmation.type === "archive-package" ? "Archive package" : "Remove item"}
+          confirmLabel={confirmation.type === "delete-package" ? "Delete package" : "Remove item"}
           error={mutationState.error}
           pending={mutationState.pending}
           onCancel={() => {
             if (!mutationState.pending) setConfirmation(null);
           }}
           onConfirm={runConfirmation}
+        />
+      )}
+      {detailPackage && (
+        <PackageDetails
+          cateringPackage={detailPackage}
+          categoryName={categoryNames.get(String(detailPackage.categoryId))}
+          onClose={() => setDetailPackage(null)}
         />
       )}
     </div>

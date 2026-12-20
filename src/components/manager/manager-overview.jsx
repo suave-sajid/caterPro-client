@@ -49,6 +49,8 @@ const statusStyles = {
   pending: "bg-amber-500/15 text-amber-900 dark:text-amber-200",
   completed: "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300",
   cancelled: "bg-destructive/10 text-destructive",
+  preparation: "bg-sky-500/10 text-sky-800 dark:text-sky-300",
+  in_progress: "bg-indigo-500/10 text-indigo-800 dark:text-indigo-300",
   preparing: "bg-sky-500/10 text-sky-800 dark:text-sky-300",
   ready: "bg-accent/35 text-foreground",
 };
