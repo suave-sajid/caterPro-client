@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { apiRequest } from "@/lib/api-client";
+import ManagerApplications from "@/components/admin/manager-applications";
 
 const PAGE_SIZE = 20;
 
@@ -494,6 +495,8 @@ export default function AdminManagers() {
           Find manager accounts, review their details, and manage account access.
         </p>
       </header>
+
+      <ManagerApplications />
 
       <section className="overflow-hidden rounded-3xl border border-border/80 bg-card shadow-sm">
         <div className="flex flex-col gap-4 border-b border-border/70 p-5 sm:flex-row sm:items-end sm:justify-between sm:px-6">

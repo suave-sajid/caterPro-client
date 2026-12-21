@@ -1,5 +1,6 @@
 import {
   Boxes,
+  BriefcaseBusiness,
   CalendarDays,
   ChefHat,
   ClipboardList,
@@ -60,6 +61,7 @@ export const dashboardRoles = {
       { label: "My Bookings", href: "/dashboard/customer/bookings", icon: ClipboardList },
       { label: "Payment History", href: "/dashboard/customer/payments", icon: CreditCard },
       { label: "My Profile", href: "/dashboard/customer/profile", icon: UserRound },
+      { label: "Apply as Manager", href: "/dashboard/customer/apply-manager", icon: BriefcaseBusiness },
     ],
   },
 };

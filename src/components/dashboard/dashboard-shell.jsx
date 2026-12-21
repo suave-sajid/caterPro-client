@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { applyStoredTheme, toggleTheme } from "@/lib/theme";
 import { dashboardRoles, roleIcons } from "./dashboard-config";
+import NotificationBell from "./notification-bell";
 
 function Brand() {
   return (
@@ -326,6 +327,7 @@ export default function DashboardShell({ children, role, user }) {
             <Breadcrumbs role={role} pathname={pathname} />
           </div>
           <div className="flex shrink-0 items-center gap-1">
+            <NotificationBell role={role} />
             <Button
               type="button"
               variant="ghost"
