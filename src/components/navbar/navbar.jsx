@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import NotificationBell from "@/components/dashboard/notification-bell";
 import { authClient } from "@/lib/auth-client";
 import { getRoleDashboardPath } from "@/lib/auth-utils";
 import { applyStoredTheme, toggleTheme } from "@/lib/theme";
@@ -154,6 +155,7 @@ export default function Navbar() {
         </div>
 
         <div className="hidden items-center gap-3 lg:flex">
+          {isAuthenticated && <NotificationBell role={user?.role} />}
           <button
             type="button"
             onClick={toggleTheme}
@@ -231,6 +233,7 @@ export default function Navbar() {
         </div>
 
         <div className="flex items-center gap-1 lg:hidden">
+          {isAuthenticated && <NotificationBell role={user?.role} />}
           <button
             type="button"
             onClick={toggleTheme}
