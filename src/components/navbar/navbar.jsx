@@ -21,6 +21,7 @@ import { applyStoredTheme, toggleTheme } from "@/lib/theme";
 const links = [
   { label: "Home", href: "/" },
   { label: "Catering Services", href: "/packages" },
+  { label: "AI Assistant", href: "/assistant" },
   { label: "About Us", href: "/about" },
   { label: "Contact", href: "/contact" },
 ];
