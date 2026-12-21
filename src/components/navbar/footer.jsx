@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Mail, Phone, X } from "lucide-react";
+import { ArrowRight, Mail, MapPin, Phone } from "lucide-react";
 
 const quickLinks = [
   { label: "Home", href: "/" },
-  { label: "Catering Services" },
-  { label: "About Us" },
-  { label: "Contact" },
+  { label: "Catering Services", href: "/packages" },
+  { label: "About Us", href: "/about" },
+  { label: "Contact", href: "/contact" },
 ];
 
 function BrandMark() {
@@ -84,22 +84,12 @@ export default function Footer() {
             <ul className="mt-4 space-y-3">
               {quickLinks.map(({ label, href }) => (
                 <li key={label}>
-                  {href ? (
-                    <Link
-                      href={href}
-                      className="text-sm text-white/70 transition-colors hover:text-amber-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-200"
-                    >
-                      {label}
-                    </Link>
-                  ) : (
-                    <span
-                      aria-disabled="true"
-                      title="This page is not available yet"
-                      className="cursor-not-allowed text-sm text-white/40"
-                    >
-                      {label}
-                    </span>
-                  )}
+                  <Link
+                    href={href}
+                    className="text-sm text-white/70 transition-colors hover:text-amber-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-200"
+                  >
+                    {label}
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -118,7 +108,12 @@ export default function Footer() {
                 />
                 <span>
                   <span className="block text-white/45">Email</span>
-                  Not provided
+                  <a
+                    href="mailto:admin@caterpro.com"
+                    className="transition-colors hover:text-amber-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200"
+                  >
+                    admin@caterpro.com
+                  </a>
                 </span>
               </p>
               <p className="flex items-start gap-3 text-white/70">
@@ -129,24 +124,25 @@ export default function Footer() {
                 />
                 <span>
                   <span className="block text-white/45">Phone</span>
-                  Not provided
+                  <a
+                    href="tel:0111111111111"
+                    className="transition-colors hover:text-amber-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200"
+                  >
+                    0111111111111
+                  </a>
                 </span>
               </p>
-              <div>
-                <p className="mb-2 text-white/45">Social media</p>
-                <div className="flex items-center gap-3">
-                  <span
-                    aria-label="X profile not provided"
-                    title="X profile not provided"
-                    className="flex size-9 items-center justify-center rounded-full border border-white/20 text-white/45"
-                  >
-                    <X size={17} aria-hidden="true" />
-                  </span>
-                  <span className="text-xs text-white/45">
-                    Profile not provided
-                  </span>
-                </div>
-              </div>
+              <p className="flex items-start gap-3 text-white/70">
+                <MapPin
+                  size={16}
+                  aria-hidden="true"
+                  className="mt-0.5 shrink-0 text-amber-200"
+                />
+                <span>
+                  <span className="block text-white/45">Location</span>
+                  Chittagong
+                </span>
+              </p>
             </div>
           </address>
 
