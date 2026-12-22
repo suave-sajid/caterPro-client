@@ -273,7 +273,7 @@ function EventList({ items, status, onView, onProgress, actionPending }) {
 
   return (
     <>
-      <div className="hidden overflow-x-auto md:block">
+      <div className="hidden overflow-x-auto 2xl:block">
         <table className="w-full min-w-[1100px] text-left">
           <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
             <tr>
@@ -335,7 +335,7 @@ function EventList({ items, status, onView, onProgress, actionPending }) {
           </tbody>
         </table>
       </div>
-      <div className="space-y-3 border-t border-border/70 p-4 md:hidden">
+      <div className="space-y-3 border-t border-border/70 p-4 2xl:hidden">
         {items.map((event) => (
           <article key={event.id} className="rounded-xl border border-border/70 bg-background/70 p-4">
             <div className="flex items-start justify-between gap-3">

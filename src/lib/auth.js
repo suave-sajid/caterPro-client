@@ -33,6 +33,10 @@ function getRequiredEnv(name) {
   return value;
 }
 
+export function isGoogleAuthConfigured() {
+  return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+}
+
 function createAuth() {
   const baseURL = getRequiredEnv("BETTER_AUTH_URL");
   const secret = getRequiredEnv("BETTER_AUTH_SECRET");
@@ -51,15 +55,14 @@ function createAuth() {
     (globalForAuth.caterProMongoClient = new MongoClient(mongoUri));
   const googleClientId = process.env.GOOGLE_CLIENT_ID;
   const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
-  const socialProviders =
-    googleClientId && googleClientSecret
-      ? {
-          google: {
-            clientId: googleClientId,
-            clientSecret: googleClientSecret,
-          },
-        }
-      : undefined;
+  const socialProviders = isGoogleAuthConfigured()
+    ? {
+        google: {
+          clientId: googleClientId,
+          clientSecret: googleClientSecret,
+        },
+      }
+    : undefined;
 
   if (Boolean(googleClientId) !== Boolean(googleClientSecret)) {
     console.warn(

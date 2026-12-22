@@ -81,7 +81,7 @@ function GoogleMark() {
   );
 }
 
-export default function AuthForm({ mode }) {
+export default function AuthForm({ mode, googleAuthEnabled = false }) {
   const isRegister = mode === "register";
   const router = useRouter();
   const { data: session, isPending: sessionPending } = authClient.useSession();
@@ -92,10 +92,11 @@ export default function AuthForm({ mode }) {
   const [profileImage, setProfileImage] = useState(null);
   const [profileImageError, setProfileImageError] = useState("");
   const [errors, setErrors] = useState({});
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [activeAuthMethod, setActiveAuthMethod] = useState(null);
+  const isAuthPending = activeAuthMethod !== null;
 
   useEffect(() => {
-    if (sessionPending || isSubmitting || !session?.user) {
+    if (sessionPending || isAuthPending || !session?.user) {
       return;
     }
 
@@ -103,7 +104,7 @@ export default function AuthForm({ mode }) {
       getRequestedReturnTo() ||
       (isRegister ? getRoleDashboardPath(session.user.role) : "/");
     router.replace(destination);
-  }, [isRegister, isSubmitting, router, session, sessionPending]);
+  }, [isAuthPending, isRegister, router, session, sessionPending]);
 
   function clearError(field) {
     setErrors((current) => ({ ...current, [field]: "" }));
@@ -140,7 +141,7 @@ export default function AuthForm({ mode }) {
       return;
     }
 
-    setIsSubmitting(true);
+    setActiveAuthMethod("email");
     try {
       if (isRegister) {
         const image = profileImage
@@ -199,12 +200,12 @@ export default function AuthForm({ mode }) {
           : "We couldn't complete your request. Please try again.",
       );
     } finally {
-      setIsSubmitting(false);
+      setActiveAuthMethod(null);
     }
   }
 
   async function handleGoogleSignIn() {
-    setIsSubmitting(true);
+    setActiveAuthMethod("google");
     try {
       const callbackURL = new URL("/auth/complete", window.location.origin);
       callbackURL.searchParams.set("flow", mode);
@@ -228,7 +229,7 @@ export default function AuthForm({ mode }) {
           : "Google sign-in couldn't be started. Please try again.",
       );
     } finally {
-      setIsSubmitting(false);
+      setActiveAuthMethod(null);
     }
   }
 
@@ -297,12 +298,21 @@ export default function AuthForm({ mode }) {
       <button
         type="button"
         onClick={handleGoogleSignIn}
-        disabled={isSubmitting || (sessionPending && Boolean(session?.user))}
+        disabled={
+          !googleAuthEnabled ||
+          isAuthPending ||
+          (sessionPending && Boolean(session?.user))
+        }
         className="flex h-11 w-full items-center justify-center gap-3 rounded-xl border border-[#d9d9cc] bg-white text-sm font-semibold text-[#273d32] shadow-sm transition hover:border-[#9aab9d] hover:bg-[#fffefa] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315c45] disabled:cursor-not-allowed disabled:opacity-60"
       >
         <GoogleMark />
-        {isSubmitting ? "Connecting..." : "Continue with Google"}
+        {activeAuthMethod === "google" ? "Connecting..." : "Continue with Google"}
       </button>
+      {!googleAuthEnabled && (
+        <p className="mt-2 text-center text-xs text-[#7b887e]">
+          Google sign-in is unavailable until Google OAuth credentials are configured.
+        </p>
+      )}
 
       <div className="my-4 flex items-center gap-3">
         <span className="h-px flex-1 bg-[#deded2]" />
@@ -531,10 +541,10 @@ export default function AuthForm({ mode }) {
 
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={isAuthPending}
           className="group mt-1 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#1d4935] px-5 text-sm font-semibold text-white shadow-[0_8px_18px_rgba(29,73,53,0.16)] transition hover:bg-[#143b2a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#315c45] disabled:cursor-not-allowed disabled:opacity-65"
         >
-          {isSubmitting ? (
+          {activeAuthMethod === "email" ? (
             <>
               <LoaderCircle size={17} className="animate-spin" aria-hidden="true" />
               {isRegister ? "Creating your account..." : "Signing you in..."}

@@ -185,26 +185,26 @@ function BookingActions({ booking, onCancel, cancelPending }) {
 
 export function BookingTable({ bookings, onCancel, cancelPendingId }) {
   return (
-    <div className="hidden overflow-x-auto md:block">
-      <table className="w-full min-w-[1180px] border-collapse text-left text-sm">
+    <div className="hidden md:block">
+      <table className="w-full table-fixed border-collapse text-left text-sm">
         <thead>
           <tr className="bg-muted/35 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            <th scope="col" className="px-5 py-3.5">Package &amp; booking ID</th>
-            <th scope="col" className="px-4 py-3.5">Event date &amp; location</th>
-            <th scope="col" className="px-4 py-3.5 text-right">Guests</th>
-            <th scope="col" className="px-4 py-3.5 text-right">Total amount</th>
-            <th scope="col" className="px-4 py-3.5">Booking status</th>
-            <th scope="col" className="px-4 py-3.5">Payment status</th>
-            <th scope="col" className="px-4 py-3.5">Created</th>
-            <th scope="col" className="px-4 py-3.5"><span className="sr-only">Actions</span></th>
+            <th scope="col" className="px-2 py-2.5">Package &amp; booking ID</th>
+            <th scope="col" className="px-2 py-2.5">Event date &amp; location</th>
+            <th scope="col" className="hidden px-2 py-2.5 text-right 2xl:table-cell">Guests</th>
+            <th scope="col" className="px-2 py-2.5 text-right">Total amount</th>
+            <th scope="col" className="px-2 py-2.5">Booking status</th>
+            <th scope="col" className="px-2 py-2.5">Payment status</th>
+            <th scope="col" className="hidden px-2 py-2.5 2xl:table-cell">Created</th>
+            <th scope="col" className="px-2 py-2.5"><span className="sr-only">Actions</span></th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border/60">
           {bookings.map((booking) => (
             <tr key={booking.id} className="align-middle transition-colors hover:bg-muted/20">
-              <th scope="row" className="px-5 py-4 font-normal">
-                <div className="flex min-w-0 items-center gap-3">
-                  <PackageImage booking={booking} className="size-14" />
+              <th scope="row" className="px-2 py-3 font-normal">
+                <div className="flex min-w-0 items-center gap-2">
+                  <PackageImage booking={booking} className="size-10" />
                   <div className="min-w-0">
                     <p className="max-w-48 truncate font-semibold text-foreground">{booking.package.name}</p>
                     <code className="mt-1 block max-w-48 truncate text-[11px] text-muted-foreground" title={booking.id}>
@@ -213,24 +213,24 @@ export function BookingTable({ bookings, onCancel, cancelPendingId }) {
                   </div>
                 </div>
               </th>
-              <td className="max-w-48 px-4 py-4">
-                <p className="whitespace-nowrap font-medium text-foreground">{formatDate(booking.eventDate)}</p>
+              <td className="min-w-0 px-2 py-3">
+                <p className="truncate font-medium text-foreground">{formatDate(booking.eventDate)}</p>
                 <p className="mt-1 truncate text-xs text-muted-foreground" title={booking.eventLocation}>
                   {booking.eventLocation || "Location unavailable"}
                 </p>
               </td>
-              <td className="whitespace-nowrap px-4 py-4 text-right tabular-nums text-muted-foreground">
+              <td className="hidden whitespace-nowrap px-2 py-3 text-right tabular-nums text-muted-foreground 2xl:table-cell">
                 {numberFormatter.format(booking.guestCount)}
               </td>
-              <td className="whitespace-nowrap px-4 py-4 text-right font-semibold tabular-nums text-foreground">
+              <td className="break-words px-2 py-3 text-right text-xs font-semibold tabular-nums text-foreground">
                 {currencyFormatter.format(booking.totalPrice)}
               </td>
-              <td className="px-4 py-4"><BookingStatusBadge status={booking.bookingStatus} /></td>
-              <td className="px-4 py-4"><PaymentStatusBadge status={booking.paymentStatus} /></td>
-              <td className="whitespace-nowrap px-4 py-4 text-muted-foreground">
+              <td className="px-2 py-3"><BookingStatusBadge status={booking.bookingStatus} /></td>
+              <td className="px-2 py-3"><PaymentStatusBadge status={booking.paymentStatus} /></td>
+              <td className="hidden whitespace-nowrap px-2 py-3 text-muted-foreground 2xl:table-cell">
                 {formatDate(booking.createdAt)}
               </td>
-              <td className="px-4 py-4">
+              <td className="px-2 py-3">
                 <BookingActions
                   booking={booking}
                   onCancel={onCancel}

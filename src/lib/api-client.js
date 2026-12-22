@@ -1,6 +1,4 @@
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000/api/v1"
-).replace(/\/+$/, "");
+import { API_BASE_URL } from "@/lib/api-url";
 
 export class ApiError extends Error {
   constructor(message, status = 0, code = "") {

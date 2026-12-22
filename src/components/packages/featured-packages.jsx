@@ -4,10 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, RefreshCw } from "lucide-react";
 import PackageCard from "@/components/packages/package-card";
-
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000/api/v1"
-).replace(/\/+$/, "");
+import { API_BASE_URL } from "@/lib/api-url";
 const PACKAGE_LIMIT = 4;
 
 async function fetchApiData(url, signal) {

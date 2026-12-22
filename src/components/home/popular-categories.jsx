@@ -4,10 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, RefreshCw, UtensilsCrossed } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000/api/v1"
-).replace(/\/+$/, "");
+import { API_BASE_URL } from "@/lib/api-url";
 
 const fallbackImage =
   "https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&w=1000&q=85";

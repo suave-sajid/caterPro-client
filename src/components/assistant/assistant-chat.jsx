@@ -133,10 +133,6 @@ function AssistantMessage({ message }) {
 
 export default function AssistantChat() {
   const [messages, setMessages] = useState([welcomeMessage]);
-  const [eventType, setEventType] = useState("");
-  const [guestCount, setGuestCount] = useState("");
-  const [budget, setBudget] = useState("");
-  const [foodPreferences, setFoodPreferences] = useState("");
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
@@ -152,38 +148,18 @@ export default function AssistantChat() {
     if (busy) return;
 
     const text = message.trim();
-    const details = {
-      eventType: eventType.trim(),
-      guestCount: guestCount === "" ? undefined : Number(guestCount),
-      budget: budget === "" ? undefined : Number(budget),
-      foodPreferences: foodPreferences.trim(),
-    };
-    const detailsText = [
-      details.eventType && `Event type: ${details.eventType}`,
-      details.guestCount !== undefined && `Estimated guests: ${details.guestCount}`,
-      details.budget !== undefined && `Budget (BDT): ${details.budget}`,
-      details.foodPreferences && `Food preferences: ${details.foodPreferences}`,
-    ].filter(Boolean);
-    if (!text && detailsText.length === 0) return;
+    if (!text) return;
 
-    const userMessage = [...detailsText, text].filter(Boolean).join("\n");
-    const nextMessages = [...messages, { role: "user", content: userMessage }].slice(-12);
+    const nextMessages = [...messages, { role: "user", content: text }].slice(-12);
     setMessages(nextMessages);
     setError("");
     setStatus("sending");
 
     try {
-      const eventDetails = {
-        ...(details.eventType ? { eventType: details.eventType } : {}),
-        ...(details.guestCount !== undefined ? { guestCount: details.guestCount } : {}),
-        ...(details.budget !== undefined ? { budget: details.budget } : {}),
-        ...(details.foodPreferences ? { foodPreferences: details.foodPreferences } : {}),
-      };
       const response = await apiRequest("/assistant/chat", {
         method: "POST",
         body: {
           messages: nextMessages.map(({ role, content }) => ({ role, content })),
-          eventDetails,
         },
       });
 
@@ -228,7 +204,7 @@ export default function AssistantChat() {
             CaterPro Assistant
           </h1>
           <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-            Share your event details, guest count, budget, and food preferences. I’ll compare them with currently published CaterPro packages.
+            Tell me what you’re planning or ask about packages, menus, booking, and payment. I’ll compare your needs with current CaterPro listings.
           </p>
         </header>
 
@@ -274,55 +250,6 @@ export default function AssistantChat() {
             </div>
 
             <form onSubmit={handleSubmit} className="border-t border-border bg-background p-4 sm:p-5">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
-                  Event type
-                  <input
-                    value={eventType}
-                    onChange={(event) => setEventType(event.target.value)}
-                    maxLength={80}
-                    placeholder="Birthday, wedding, corporate…"
-                    className="h-10 w-full rounded-xl border border-input bg-card px-3 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
-                  />
-                </label>
-                <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
-                  Estimated guests
-                  <input
-                    type="number"
-                    min="1"
-                    max="100000"
-                    step="1"
-                    value={guestCount}
-                    onChange={(event) => setGuestCount(event.target.value)}
-                    placeholder="e.g. 80"
-                    className="h-10 w-full rounded-xl border border-input bg-card px-3 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
-                  />
-                </label>
-                <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
-                  Budget (BDT)
-                  <input
-                    type="number"
-                    min="0"
-                    max="1000000000"
-                    step="any"
-                    value={budget}
-                    onChange={(event) => setBudget(event.target.value)}
-                    placeholder="e.g. 40000"
-                    className="h-10 w-full rounded-xl border border-input bg-card px-3 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
-                  />
-                </label>
-                <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
-                  Food preferences
-                  <input
-                    value={foodPreferences}
-                    onChange={(event) => setFoodPreferences(event.target.value)}
-                    maxLength={500}
-                    placeholder="Vegetarian, spicy, allergy notes…"
-                    className="h-10 w-full rounded-xl border border-input bg-card px-3 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
-                  />
-                </label>
-              </div>
-
               <label className="sr-only" htmlFor="assistant-message">
                 Ask CaterPro Assistant a question
               </label>
@@ -338,7 +265,7 @@ export default function AssistantChat() {
                 />
                 <button
                   type="submit"
-                  disabled={busy || (!message.trim() && !eventType.trim() && !guestCount && !budget && !foodPreferences.trim())}
+                  disabled={busy || !message.trim()}
                   aria-label="Send message"
                   className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
                 >
@@ -359,7 +286,7 @@ export default function AssistantChat() {
             <div className="rounded-3xl border border-border bg-card p-5 shadow-sm">
               <h2 className="font-semibold text-card-foreground">What can I help with?</h2>
               <ul className="mt-4 space-y-3 text-sm leading-5 text-muted-foreground">
-                <li>Compare packages with your guest count and budget</li>
+                <li>Compare packages based on the event details you share</li>
                 <li>Explore menu items and food combinations</li>
                 <li>Understand booking and payment steps</li>
                 <li>Learn about CaterPro’s catering services</li>

@@ -921,7 +921,7 @@ export default function ManagerPayments() {
           />
         ) : (
           <>
-            <div className="hidden overflow-x-auto md:block">
+            <div className="hidden overflow-x-auto 2xl:block">
               <table className="w-full min-w-[1120px] text-left text-sm">
                 <thead className="bg-muted/45 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                   <tr>
@@ -975,7 +975,7 @@ export default function ManagerPayments() {
                 </tbody>
               </table>
             </div>
-            <div className="space-y-3 p-3 md:hidden">
+            <div className="space-y-3 p-3 2xl:hidden">
               {currentList.data.items.map((payment) => (
                 <article
                   key={payment.paymentId}
