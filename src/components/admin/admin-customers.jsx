@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Dialog } from "@base-ui/react/dialog";
 import {
   CalendarDays,
   ClipboardList,
@@ -9,6 +10,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/api-client";
 
@@ -86,6 +88,16 @@ function isCustomerDetails(value) {
     Array.isArray(value.bookingHistory.items) &&
     value.bookingHistory.items.every(isBooking) &&
     isPagination(value.bookingHistory.pagination)
+  );
+}
+
+function isRoleUpdate(value) {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    typeof value.id === "string" &&
+    ["Customer", "Catering Manager", "Admin"].includes(value.role) &&
+    typeof value.active === "boolean"
   );
 }
 
@@ -388,111 +400,157 @@ function CustomerDetails({
   customerId,
   state,
   loading,
+  roleBusy,
   onClose,
   onRetry,
+  onRoleChange,
   onHistoryPageChange,
 }) {
-  if (!customerId) return null;
-
+  const [role, setRole] = useState("Customer");
   const result = state.result;
 
+  function submitRoleChange(event) {
+    event.preventDefault();
+    if (role !== "Customer" && !roleBusy) onRoleChange(role);
+  }
+
   return (
-    <section
-      aria-labelledby="customer-details-heading"
-      className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm sm:p-6"
+    <Dialog.Root
+      open={Boolean(customerId)}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
     >
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 id="customer-details-heading" className="text-base font-semibold text-foreground">
-            Customer details
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Account information and booking history.
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Close customer details"
-          onClick={onClose}
-        >
-          <X size={17} aria-hidden="true" />
-        </Button>
-      </div>
-
-      {loading ? (
-        <div role="status" aria-label="Loading customer details" className="mt-5 space-y-3">
-          <div className="h-20 animate-pulse rounded-xl bg-muted" />
-          <div className="h-32 animate-pulse rounded-xl bg-muted" />
-        </div>
-      ) : state.error ? (
-        <div role="alert" className="mt-5 rounded-xl bg-destructive/5 p-4 text-sm text-destructive">
-          <p>Customer details could not be loaded: {state.error}</p>
-          <Button type="button" variant="outline" className="mt-3" onClick={onRetry}>
-            Retry
-          </Button>
-        </div>
-      ) : result ? (
-        <>
-          <div className="mt-5 flex flex-col gap-5 rounded-xl border border-border/70 bg-background/70 p-4 sm:flex-row sm:items-center">
-            <div className="flex min-w-0 items-center gap-3 sm:flex-1">
-              <CustomerAvatar customer={result.customer} />
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-foreground">
-                  {result.customer.name || "Name not provided"}
-                </p>
-                <p className="mt-1 flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
-                  <Mail size={13} aria-hidden="true" />
-                  {result.customer.email || "Email not provided"}
-                </p>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-foreground/35 backdrop-blur-[2px]" />
+        <Dialog.Viewport className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-5">
+          <Dialog.Popup className="max-h-[92vh] w-full overflow-y-auto rounded-t-3xl border border-border/80 bg-card p-5 shadow-2xl outline-none sm:max-w-4xl sm:rounded-3xl sm:p-6">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <Dialog.Title className="text-base font-semibold text-foreground">
+                  Customer details
+                </Dialog.Title>
+                <Dialog.Description className="mt-1 text-sm text-muted-foreground">
+                  Account information and booking history.
+                </Dialog.Description>
               </div>
+              <Dialog.Close
+                type="button"
+                aria-label="Close customer details"
+                className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+              >
+                <X size={17} aria-hidden="true" />
+              </Dialog.Close>
             </div>
-            <dl className="grid gap-4 sm:grid-cols-3">
-              <div>
-                <dt className="text-xs text-muted-foreground">Account status</dt>
-                <dd className="mt-1">
-                  <AccountStatus active={result.customer.active} />
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">Total bookings</dt>
-                <dd className="mt-1 text-sm font-semibold text-foreground">
-                  {result.customer.totalBookings}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">Joined</dt>
-                <dd className="mt-1 text-sm font-semibold text-foreground">
-                  {formatDate(result.customer.createdAt)}
-                </dd>
-              </div>
-            </dl>
-          </div>
 
-          <div className="mt-6">
-            <div className="flex items-center gap-2">
-              <ClipboardList size={17} className="text-primary" aria-hidden="true" />
-              <h3 className="text-sm font-semibold text-foreground">Booking history</h3>
-              <span className="text-xs text-muted-foreground">
-                ({result.bookingHistory.pagination.totalCount})
-              </span>
-            </div>
-            <BookingHistory
-              bookingHistory={result.bookingHistory}
-              loading={false}
-              onPageChange={onHistoryPageChange}
-            />
-          </div>
-        </>
-      ) : (
-        <BookingHistory
-          bookingHistory={{ items: [], pagination: { currentPage: 1, totalPages: 0 } }}
-          loading
-          onPageChange={onHistoryPageChange}
-        />
-      )}
-    </section>
+            {loading ? (
+              <div role="status" aria-label="Loading customer details" className="mt-5 space-y-3">
+                <div className="h-20 animate-pulse rounded-xl bg-muted" />
+                <div className="h-32 animate-pulse rounded-xl bg-muted" />
+              </div>
+            ) : state.error ? (
+              <div role="alert" className="mt-5 rounded-xl bg-destructive/5 p-4 text-sm text-destructive">
+                <p>Customer details could not be loaded: {state.error}</p>
+                <Button type="button" variant="outline" className="mt-3" onClick={onRetry}>
+                  Retry
+                </Button>
+              </div>
+            ) : result ? (
+              <>
+                <div className="mt-5 flex flex-col gap-5 rounded-xl border border-border/70 bg-background/70 p-4 sm:flex-row sm:items-center">
+                  <div className="flex min-w-0 items-center gap-3 sm:flex-1">
+                    <CustomerAvatar customer={result.customer} />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-foreground">
+                        {result.customer.name || "Name not provided"}
+                      </p>
+                      <p className="mt-1 flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
+                        <Mail size={13} aria-hidden="true" />
+                        {result.customer.email || "Email not provided"}
+                      </p>
+                    </div>
+                  </div>
+                  <dl className="grid gap-4 sm:grid-cols-3">
+                    <div>
+                      <dt className="text-xs text-muted-foreground">Account status</dt>
+                      <dd className="mt-1">
+                        <AccountStatus active={result.customer.active} />
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-muted-foreground">Total bookings</dt>
+                      <dd className="mt-1 text-sm font-semibold text-foreground">
+                        {result.customer.totalBookings}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-muted-foreground">Joined</dt>
+                      <dd className="mt-1 text-sm font-semibold text-foreground">
+                        {formatDate(result.customer.createdAt)}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+
+                <form
+                  onSubmit={submitRoleChange}
+                  className="mt-4 flex flex-col gap-3 rounded-xl border border-border/70 p-4 sm:flex-row sm:items-end sm:justify-between"
+                >
+                  <div>
+                    <p className="text-xs font-medium text-muted-foreground">Account role</p>
+                    <p className="mt-1 text-sm font-semibold text-foreground">Customer</p>
+                  </div>
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                    <label className="text-xs font-medium text-muted-foreground">
+                      Change role
+                      <select
+                        value={role}
+                        onChange={(event) => setRole(event.target.value)}
+                        disabled={roleBusy}
+                        className="mt-1 min-h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground sm:w-52"
+                      >
+                        <option value="Customer">Customer</option>
+                        <option value="Catering Manager">Catering Manager</option>
+                        <option value="Admin">Admin</option>
+                      </select>
+                    </label>
+                    <Button type="submit" disabled={roleBusy || role === "Customer"}>
+                      {roleBusy ? "Saving..." : "Save role"}
+                    </Button>
+                  </div>
+                  {role === "Admin" && (
+                    <p className="text-xs text-destructive sm:basis-full">
+                      Admin accounts have full access to the administration dashboard.
+                    </p>
+                  )}
+                </form>
+
+                <div className="mt-6">
+                  <div className="flex items-center gap-2">
+                    <ClipboardList size={17} className="text-primary" aria-hidden="true" />
+                    <h3 className="text-sm font-semibold text-foreground">Booking history</h3>
+                    <span className="text-xs text-muted-foreground">
+                      ({result.bookingHistory.pagination.totalCount})
+                    </span>
+                  </div>
+                  <BookingHistory
+                    bookingHistory={result.bookingHistory}
+                    loading={false}
+                    onPageChange={onHistoryPageChange}
+                  />
+                </div>
+              </>
+            ) : (
+              <BookingHistory
+                bookingHistory={{ items: [], pagination: { currentPage: 1, totalPages: 0 } }}
+                loading
+                onPageChange={onHistoryPageChange}
+              />
+            )}
+          </Dialog.Popup>
+        </Dialog.Viewport>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
@@ -502,6 +560,7 @@ export default function AdminCustomers() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [roleBusy, setRoleBusy] = useState(false);
   const [requestState, setRequestState] = useState({
     key: null,
     result: null,
@@ -620,6 +679,32 @@ export default function AdminCustomers() {
     setHistoryPage(1);
     setDetailsReloadKey(0);
     setSelectedCustomerId(customer.id);
+  }
+
+  async function changeCustomerRole(role) {
+    if (!selectedCustomerId || roleBusy) return;
+    setRoleBusy(true);
+    try {
+      const updatedUser = await apiRequest(
+        `/users/${encodeURIComponent(selectedCustomerId)}/role`,
+        {
+          method: "PATCH",
+          authenticated: true,
+          body: { role },
+        },
+      );
+      if (!isRoleUpdate(updatedUser) || updatedUser.id !== selectedCustomerId || updatedUser.role !== role) {
+        throw new Error("The CaterPro API returned invalid role update data.");
+      }
+
+      toast.success(`${updatedUser.name || updatedUser.email || "User"} is now a ${role}.`);
+      setSelectedCustomerId(null);
+      setReloadKey((key) => key + 1);
+    } catch (requestError) {
+      toast.error(requestError instanceof Error ? requestError.message : "The user role could not be changed.");
+    } finally {
+      setRoleBusy(false);
+    }
   }
 
   return (
@@ -754,11 +839,14 @@ export default function AdminCustomers() {
       </section>
 
       <CustomerDetails
+        key={selectedCustomerId || "closed"}
         customerId={selectedCustomerId}
         state={customerDetails}
         loading={detailsLoading}
+        roleBusy={roleBusy}
         onClose={() => setSelectedCustomerId(null)}
         onRetry={() => setDetailsReloadKey((key) => key + 1)}
+        onRoleChange={changeCustomerRole}
         onHistoryPageChange={setHistoryPage}
       />
     </div>

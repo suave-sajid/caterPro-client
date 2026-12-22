@@ -54,14 +54,14 @@ function isTransaction(value) {
   return (
     value !== null &&
     typeof value === "object" &&
-    value.transactionId === null &&
+    (typeof value.transactionId === "string" || value.transactionId === null) &&
     typeof value.bookingId === "string" &&
     isParticipant(value.customer) &&
     isPackage(value.package) &&
     isNonNegativeNumber(value.bookingAmount) &&
-    value.paymentMethod === null &&
+    (typeof value.paymentMethod === "string" || value.paymentMethod === null) &&
     paymentStatuses.includes(value.paymentStatus) &&
-    value.paymentDate === null &&
+    (typeof value.paymentDate === "string" || value.paymentDate === null) &&
     (typeof value.createdAt === "string" || value.createdAt === null)
   );
 }
@@ -137,7 +137,7 @@ function PaymentStatus({ value }) {
       ? "bg-amber-500/15 text-amber-900 dark:text-amber-200"
       : "bg-muted text-muted-foreground";
   return (
-    <span className={`inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-semibold ${styles}`}>
+    <span className={`inline-flex max-w-full min-h-7 items-center whitespace-normal rounded-full px-2.5 text-center text-xs font-semibold ${styles}`}>
       {formatStatus(value)}
     </span>
   );
@@ -242,7 +242,9 @@ function TransactionDetails({
         <dl className="mt-4 grid gap-4 rounded-xl border border-border/70 p-4 sm:grid-cols-2">
           <div>
             <dt className="text-xs text-muted-foreground">Transaction ID</dt>
-            <dd className="mt-1 text-sm font-medium text-muted-foreground">Not recorded</dd>
+            <dd className="mt-1 break-all font-mono text-xs font-medium text-foreground">
+              {transaction.transactionId || "Not recorded"}
+            </dd>
           </div>
           <div>
             <dt className="text-xs text-muted-foreground">Booking ID</dt>
@@ -457,7 +459,7 @@ export default function AdminTransactions() {
           Transactions
         </h1>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-          Review recorded booking payment statuses and verified revenue. Payment gateway transaction details are not currently stored.
+          Review recorded booking payment statuses, verified revenue, and available gateway transaction details.
         </p>
       </header>
 
@@ -555,46 +557,43 @@ export default function AdminTransactions() {
           </div>
         ) : (
           <>
-            <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[1060px] text-left text-sm">
+            <div className="hidden overflow-hidden md:block">
+              <table className="w-full table-fixed text-left text-sm">
                 <thead className="bg-muted/50 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   <tr>
-                    <th scope="col" className="px-5 py-3">Transaction ID</th>
-                    <th scope="col" className="px-5 py-3">Booking ID</th>
-                    <th scope="col" className="px-5 py-3">Customer</th>
-                    <th scope="col" className="px-5 py-3">Package</th>
-                    <th scope="col" className="px-5 py-3 text-right">Booking total</th>
-                    <th scope="col" className="px-5 py-3">Method</th>
-                    <th scope="col" className="px-5 py-3">Payment date</th>
-                    <th scope="col" className="px-5 py-3">Status</th>
-                    <th scope="col" className="px-5 py-3 text-right">Details</th>
+                    <th scope="col" className="px-2 py-3">Transaction ID</th>
+                    <th scope="col" className="px-2 py-3">Customer</th>
+                    <th scope="col" className="px-2 py-3 text-right">Booking total</th>
+                    <th scope="col" className="px-2 py-3">Method</th>
+                    <th scope="col" className="px-2 py-3">Payment date</th>
+                    <th scope="col" className="px-2 py-3">Status</th>
+                    <th scope="col" className="w-20 px-2 py-3 text-right">Details</th>
                   </tr>
                 </thead>
                 <tbody aria-busy={loading}>
                   {loading ? Array.from({ length: 5 }, (_, index) => (
                     <tr key={index} aria-hidden="true">
-                      <td colSpan={9} className="px-5 py-4">
+                      <td colSpan={7} className="px-5 py-4">
                         <div className="h-8 animate-pulse rounded bg-muted" />
                       </td>
                     </tr>
                   )) : transactions.length === 0 ? (
                     <tr>
-                      <td colSpan={9} className="px-5 py-12 text-center text-sm text-muted-foreground">
+                      <td colSpan={7} className="px-5 py-12 text-center text-sm text-muted-foreground">
                         No payment records found.
                       </td>
                     </tr>
                   ) : transactions.map((item) => (
                     <tr key={item.bookingId} className="border-t border-border/70">
-                      <td className="px-5 py-4 text-xs text-muted-foreground">Not recorded</td>
-                      <td className="px-5 py-4">
-                        <span className="block max-w-36 truncate font-mono text-xs text-foreground">
-                          {item.bookingId}
-                        </span>
-                        <span className="mt-1 block text-xs text-muted-foreground">
-                          Record: {formatDate(item.createdAt)}
+                      <td className="px-2 py-4">
+                        <span
+                          className="block truncate font-mono text-xs text-foreground"
+                          title={item.transactionId || "Not recorded"}
+                        >
+                          {item.transactionId || "Not recorded"}
                         </span>
                       </td>
-                      <td className="px-5 py-4">
+                      <td className="px-2 py-4">
                         <p className="max-w-48 truncate font-medium text-foreground">
                           {item.customer?.name || "Unknown customer"}
                         </p>
@@ -602,18 +601,20 @@ export default function AdminTransactions() {
                           {item.customer?.email || "Contact unavailable"}
                         </p>
                       </td>
-                      <td className="px-5 py-4 text-foreground">
-                        {item.package?.name || "Package unavailable"}
-                      </td>
-                      <td className="whitespace-nowrap px-5 py-4 text-right font-semibold text-foreground">
+                      <td className="break-words px-2 py-4 text-right text-xs font-semibold text-foreground">
                         {formatCurrency(item.bookingAmount)}
                       </td>
-                      <td className="px-5 py-4 text-muted-foreground">Not recorded</td>
-                      <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
-                        {formatDate(item.paymentDate)}
+                      <td className="break-words px-2 py-4 text-muted-foreground">
+                        {item.paymentMethod || "Not recorded"}
                       </td>
-                      <td className="px-5 py-4"><PaymentStatus value={item.paymentStatus} /></td>
-                      <td className="px-5 py-4 text-right">
+                      <td className="px-2 py-4 text-muted-foreground">
+                        {formatDate(item.paymentDate)}
+                        <span className="mt-1 block text-xs text-muted-foreground">
+                          Booking record: {formatDate(item.createdAt)}
+                        </span>
+                      </td>
+                      <td className="px-2 py-4"><PaymentStatus value={item.paymentStatus} /></td>
+                      <td className="px-2 py-4 text-right">
                         <Button type="button" variant="ghost" size="sm" onClick={() => viewDetails(item)}>
                           Details
                         </Button>
@@ -646,7 +647,7 @@ export default function AdminTransactions() {
                     {item.customer?.name || "Unknown customer"}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Payment method/date not recorded
+                    {item.paymentMethod || "Method not recorded"} · {formatDate(item.paymentDate)}
                   </p>
                   <div className="mt-3 flex items-center justify-between gap-3">
                     <p className="text-sm font-semibold text-foreground">

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   CalendarDays,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Search,
@@ -15,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/api-client";
 
 const PAGE_SIZE = 20;
+const NEW_BOOKING_WINDOW_MS = 24 * 60 * 60 * 1000;
 const bookingStatuses = ["pending", "confirmed", "rejected", "completed", "cancelled"];
 const paymentStatuses = ["not_due", "due", "paid"];
 
@@ -129,6 +131,13 @@ function formatCurrency(value) {
   return currencyFormatter.format(value);
 }
 
+function isNewBooking(createdAt, now = Date.now()) {
+  if (!createdAt) return false;
+  const createdTime = Date.parse(createdAt);
+  const age = now - createdTime;
+  return Number.isFinite(createdTime) && age >= 0 && age <= NEW_BOOKING_WINDOW_MS;
+}
+
 function StatusBadge({ value, payment = false }) {
   const tone = payment
     ? value === "paid"
@@ -145,6 +154,14 @@ function StatusBadge({ value, payment = false }) {
   return (
     <span className={`inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-semibold ${tone}`}>
       {formatStatus(value)}
+    </span>
+  );
+}
+
+function NewBookingTag() {
+  return (
+    <span className="inline-flex min-h-6 items-center rounded-full bg-sky-500/10 px-2 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
+      New
     </span>
   );
 }
@@ -194,8 +211,9 @@ function BookingTableRows({ bookings, loading, onViewDetails }) {
         <span className="block max-w-36 truncate font-mono text-xs text-muted-foreground">
           {booking.id}
         </span>
-        <span className="mt-1 block text-xs text-muted-foreground">
+        <span className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
           {formatDate(booking.createdAt)}
+          {isNewBooking(booking.createdAt) && <NewBookingTag />}
         </span>
       </td>
       <td className="px-5 py-4">
@@ -231,7 +249,7 @@ function BookingTableRows({ bookings, loading, onViewDetails }) {
 function BookingCards({ bookings, loading, onViewDetails }) {
   if (loading) {
     return (
-      <div className="space-y-3 p-4 md:hidden">
+      <div className="space-y-3 p-4 2xl:hidden">
         {Array.from({ length: 4 }, (_, index) => (
           <div key={index} className="h-48 animate-pulse rounded-xl border border-border/70 bg-muted/50" />
         ))}
@@ -241,29 +259,44 @@ function BookingCards({ bookings, loading, onViewDetails }) {
 
   if (bookings.length === 0) {
     return (
-      <p className="border-t border-border/70 px-5 py-10 text-center text-sm text-muted-foreground md:hidden">
+      <p className="border-t border-border/70 px-5 py-10 text-center text-sm text-muted-foreground 2xl:hidden">
         No bookings found.
       </p>
     );
   }
 
   return (
-    <div className="space-y-3 border-t border-border/70 p-4 md:hidden">
+    <div className="space-y-3 border-t border-border/70 p-4 2xl:hidden">
       {bookings.map((booking) => (
-        <article key={booking.id} className="rounded-xl border border-border/70 bg-background/70 p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="truncate font-mono text-xs text-muted-foreground">{booking.id}</p>
-              <h3 className="mt-1 truncate text-sm font-semibold text-foreground">
+        <details
+          key={booking.id}
+          className="group rounded-xl border border-border/70 bg-background/70"
+        >
+          <summary className="flex cursor-pointer list-none items-start justify-between gap-3 p-4 [&::-webkit-details-marker]:hidden">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Participant value={booking.customer} fallback="Unknown customer" icon={UserRound} />
+                {isNewBooking(booking.createdAt) && <NewBookingTag />}
+              </div>
+              <span className="mt-1 block truncate text-sm font-semibold text-foreground">
                 {booking.package?.name || "Package unavailable"}
-              </h3>
+              </span>
             </div>
-            <p className="shrink-0 text-sm font-semibold text-foreground">
-              {formatCurrency(booking.totalPrice)}
+            <span className="flex shrink-0 items-center gap-2">
+              <span className="text-sm font-semibold text-foreground">
+                {formatCurrency(booking.totalPrice)}
+              </span>
+              <ChevronDown
+                size={16}
+                aria-hidden="true"
+                className="text-muted-foreground transition-transform group-open:rotate-180"
+              />
+            </span>
+          </summary>
+          <div className="space-y-3 border-t border-border/70 p-4 pt-3">
+            <p className="break-all font-mono text-xs text-muted-foreground">
+              Booking ID: {booking.id}
             </p>
-          </div>
-          <div className="mt-3 space-y-2">
-            <Participant value={booking.customer} fallback="Unknown customer" icon={UserRound} />
             <p className="text-xs text-muted-foreground">
               Manager: {booking.manager?.name || "Unknown manager"}
             </p>
@@ -271,21 +304,21 @@ function BookingCards({ bookings, loading, onViewDetails }) {
               <CalendarDays size={14} aria-hidden="true" />
               Event: {formatDate(booking.eventDate)}
             </p>
+            <div className="flex flex-wrap gap-2">
+              <StatusBadge value={booking.bookingStatus} />
+              <StatusBadge value={booking.paymentStatus} payment />
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full"
+              onClick={() => onViewDetails(booking)}
+            >
+              View details
+            </Button>
           </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <StatusBadge value={booking.bookingStatus} />
-            <StatusBadge value={booking.paymentStatus} payment />
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="mt-4 w-full"
-            onClick={() => onViewDetails(booking)}
-          >
-            View details
-          </Button>
-        </article>
+        </details>
       ))}
     </div>
   );
@@ -337,6 +370,11 @@ function BookingDetails({
           <h2 id="admin-booking-details-heading" className="mt-1 truncate font-mono text-sm text-foreground">
             {bookingId}
           </h2>
+          {booking && !state.error && (
+            <div className="mt-4 max-w-md">
+              <Participant value={booking.customer} fallback="Unknown customer" icon={UserRound} />
+            </div>
+          )}
         </div>
         {modal && (
           <Button type="button" variant="ghost" size="icon" aria-label="Close" onClick={onClose}>
@@ -376,19 +414,7 @@ function BookingDetails({
             <DetailField label="Event location">{booking.eventLocation || "Not provided"}</DetailField>
           </dl>
 
-          <div className="mt-5 grid gap-4 md:grid-cols-3">
-            <section className="rounded-xl border border-border/70 p-4">
-              <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <UserRound size={16} className="text-primary" aria-hidden="true" />
-                Customer
-              </h3>
-              <p className="mt-3 text-sm font-medium text-foreground">
-                {booking.customer?.name || "Customer unavailable"}
-              </p>
-              <p className="mt-1 break-all text-xs text-muted-foreground">
-                {booking.customer?.email || "Contact unavailable"}
-              </p>
-            </section>
+          <div className="mt-5 grid gap-4 md:grid-cols-2">
             <section className="rounded-xl border border-border/70 p-4">
               <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
                 <UserRound size={16} className="text-primary" aria-hidden="true" />
@@ -647,7 +673,7 @@ export default function AdminBookings() {
           </div>
         ) : (
           <>
-            <div className="hidden overflow-x-auto md:block">
+            <div className="hidden overflow-x-auto 2xl:block">
               <table className="w-full min-w-[1120px] text-left text-sm">
                 <thead className="bg-muted/50 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   <tr>

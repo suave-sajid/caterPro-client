@@ -44,7 +44,7 @@ function formatDate(value) {
     : new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
 
-export default function ManagerApplications() {
+export default function ManagerApplications({ onApproved }) {
   const [page, setPage] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
   const [resultState, setResultState] = useState({ key: "", status: "loading" });
@@ -99,6 +99,7 @@ export default function ManagerApplications() {
       }
       setDecision(null);
       setReloadKey((value) => value + 1);
+      if (outcome === "approved") onApproved?.();
       toast.success(
         outcome === "approved"
           ? `${application.businessName} was approved as a manager.`

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Dialog } from "@base-ui/react/dialog";
 import {
   Archive,
   ChevronLeft,
@@ -15,7 +16,8 @@ import { Button } from "@/components/ui/button";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { apiRequest } from "@/lib/api-client";
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
+const NEW_PACKAGE_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 const currencyFormatter = new Intl.NumberFormat("en-BD", {
   style: "currency",
@@ -127,6 +129,12 @@ function formatDate(value) {
   }).format(date);
 }
 
+function isNewPackage(createdAt, now = Date.now()) {
+  const createdTime = Date.parse(createdAt);
+  const age = now - createdTime;
+  return Number.isFinite(createdTime) && age >= 0 && age <= NEW_PACKAGE_WINDOW_MS;
+}
+
 function formatStatus(value) {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
@@ -163,6 +171,14 @@ function PackageStatus({ status }) {
       }`}
     >
       {formatStatus(status)}
+    </span>
+  );
+}
+
+function NewPackageTag() {
+  return (
+    <span className="inline-flex min-h-7 items-center rounded-full bg-sky-500/10 px-2.5 text-xs font-semibold text-sky-700 dark:text-sky-300">
+      New
     </span>
   );
 }
@@ -212,6 +228,7 @@ function PackageActions({ cateringPackage, pending, onDetails, onManage }) {
 
 function PackageTableRows({
   packages,
+  packageNumberOffset,
   loading,
   busyPackageId,
   onDetails,
@@ -237,8 +254,11 @@ function PackageTableRows({
     );
   }
 
-  return packages.map((cateringPackage) => (
+  return packages.map((cateringPackage, index) => (
     <tr key={cateringPackage.id} className="border-t border-border/70">
+      <td className="whitespace-nowrap px-5 py-4 font-medium text-muted-foreground">
+        {packageNumberOffset + index + 1}
+      </td>
       <td className="px-5 py-4">
         <div className="flex min-w-56 items-center gap-3">
           <PackageImage
@@ -263,10 +283,10 @@ function PackageTableRows({
         {currencyFormatter.format(cateringPackage.pricePerPerson)}
       </td>
       <td className="px-5 py-4">
-        <PackageStatus status={cateringPackage.status} />
-      </td>
-      <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
-        {formatDate(cateringPackage.createdAt)}
+        <div className="flex flex-wrap items-center gap-2">
+          <PackageStatus status={cateringPackage.status} />
+          {isNewPackage(cateringPackage.createdAt) && <NewPackageTag />}
+        </div>
       </td>
       <td className="px-5 py-4">
         <PackageActions
@@ -280,7 +300,14 @@ function PackageTableRows({
   ));
 }
 
-function PackageCards({ packages, loading, busyPackageId, onDetails, onManage }) {
+function PackageCards({
+  packages,
+  packageNumberOffset,
+  loading,
+  busyPackageId,
+  onDetails,
+  onManage,
+}) {
   if (loading) {
     return (
       <div className="space-y-3 p-4 md:hidden">
@@ -304,7 +331,7 @@ function PackageCards({ packages, loading, busyPackageId, onDetails, onManage })
 
   return (
     <div className="space-y-3 border-t border-border/70 p-4 md:hidden">
-      {packages.map((cateringPackage) => (
+      {packages.map((cateringPackage, index) => (
         <article
           key={cateringPackage.id}
           className="rounded-xl border border-border/70 bg-background/70 p-4"
@@ -316,6 +343,9 @@ function PackageCards({ packages, loading, busyPackageId, onDetails, onManage })
               className="size-14"
             />
             <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Package #{packageNumberOffset + index + 1}
+              </p>
               <p className="truncate text-sm font-semibold text-foreground">
                 {cateringPackage.name}
               </p>
@@ -330,6 +360,7 @@ function PackageCards({ packages, loading, busyPackageId, onDetails, onManage })
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <PackageStatus status={cateringPackage.status} />
+              {isNewPackage(cateringPackage.createdAt) && <NewPackageTag />}
               <span className="text-sm font-semibold text-foreground">
                 {currencyFormatter.format(cateringPackage.pricePerPerson)}
               </span>
@@ -352,128 +383,135 @@ function PackageDetails({ packageId, state, loading, onClose, onRetry }) {
   const cateringPackage = state.result;
 
   return (
-    <section
-      aria-labelledby="admin-package-details-heading"
-      className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm sm:p-6"
+    <Dialog.Root
+      open={Boolean(packageId)}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
     >
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 id="admin-package-details-heading" className="text-base font-semibold text-foreground">
-            Package details
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Package, category, and manager information.
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Close package details"
-          onClick={onClose}
-        >
-          <X size={17} aria-hidden="true" />
-        </Button>
-      </div>
-
-      {loading ? (
-        <div role="status" aria-label="Loading package details" className="mt-5 space-y-3">
-          <div className="h-32 animate-pulse rounded-xl bg-muted" />
-          <div className="h-24 animate-pulse rounded-xl bg-muted" />
-        </div>
-      ) : state.error ? (
-        <div role="alert" className="mt-5 rounded-xl bg-destructive/5 p-4 text-sm text-destructive">
-          <p>Package details could not be loaded: {state.error}</p>
-          <Button type="button" variant="outline" className="mt-3" onClick={onRetry}>
-            Retry
-          </Button>
-        </div>
-      ) : cateringPackage ? (
-        <>
-          <div className="mt-5 flex flex-col gap-5 rounded-xl border border-border/70 bg-background/70 p-4 sm:flex-row">
-            <PackageImage
-              images={cateringPackage.images}
-              name={cateringPackage.name}
-              className="h-44 w-full sm:w-56"
-            />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-lg font-semibold text-foreground">
-                  {cateringPackage.name}
-                </h3>
-                <PackageStatus status={cateringPackage.status} />
+      <Dialog.Portal>
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-foreground/35 backdrop-blur-[2px]" />
+        <Dialog.Viewport className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-5">
+          <Dialog.Popup className="max-h-[92vh] w-full overflow-y-auto rounded-t-3xl border border-border/80 bg-card p-5 shadow-2xl outline-none sm:max-w-4xl sm:rounded-3xl sm:p-6">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <Dialog.Title className="text-base font-semibold text-foreground">
+                  Package details
+                </Dialog.Title>
+                <Dialog.Description className="mt-1 text-sm text-muted-foreground">
+                  Package, category, and manager information.
+                </Dialog.Description>
               </div>
-              <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">
-                {cateringPackage.description}
-              </p>
-              <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-                <div>
-                  <dt className="text-xs text-muted-foreground">Category</dt>
-                  <dd className="mt-1 font-medium text-foreground">
-                    {cateringPackage.category?.name || "Category unavailable"}
-                    {cateringPackage.category && !cateringPackage.category.isActive
-                      ? " (inactive)"
-                      : ""}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">Price per person</dt>
-                  <dd className="mt-1 font-medium text-foreground">
-                    {currencyFormatter.format(cateringPackage.pricePerPerson)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">Minimum guests</dt>
-                  <dd className="mt-1 font-medium text-foreground">
-                    {cateringPackage.minimumGuestCount}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">Created</dt>
-                  <dd className="mt-1 font-medium text-foreground">
-                    {formatDate(cateringPackage.createdAt)}
-                  </dd>
-                </div>
-              </dl>
+              <Dialog.Close
+                type="button"
+                aria-label="Close package details"
+                className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+              >
+                <X size={17} aria-hidden="true" />
+              </Dialog.Close>
             </div>
-          </div>
 
-          <div className="mt-5 grid gap-5 md:grid-cols-2">
-            <div className="rounded-xl border border-border/70 p-4">
-              <h3 className="text-sm font-semibold text-foreground">Catering manager</h3>
-              <p className="mt-2 text-sm text-foreground">
-                {cateringPackage.manager?.name || "Manager information unavailable"}
-              </p>
-              {cateringPackage.manager?.email && (
-                <p className="mt-1 break-all text-xs text-muted-foreground">
-                  {cateringPackage.manager.email}
-                </p>
-              )}
-            </div>
-            <div className="rounded-xl border border-border/70 p-4">
-              <h3 className="text-sm font-semibold text-foreground">Menu items</h3>
-              {cateringPackage.menuItems.length > 0 ? (
-                <ul className="mt-2 space-y-2">
-                  {cateringPackage.menuItems.map((item, index) => (
-                    <li key={item._id || `${item.name}-${index}`} className="text-sm">
-                      <p className="font-medium text-foreground">{item.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {item.foodCategory}
-                        {item.description ? ` · ${item.description}` : ""}
+            {loading ? (
+              <div role="status" aria-label="Loading package details" className="mt-5 space-y-3">
+                <div className="h-32 animate-pulse rounded-xl bg-muted" />
+                <div className="h-24 animate-pulse rounded-xl bg-muted" />
+              </div>
+            ) : state.error ? (
+              <div role="alert" className="mt-5 rounded-xl bg-destructive/5 p-4 text-sm text-destructive">
+                <p>Package details could not be loaded: {state.error}</p>
+                <Button type="button" variant="outline" className="mt-3" onClick={onRetry}>
+                  Retry
+                </Button>
+              </div>
+            ) : cateringPackage ? (
+              <>
+                <div className="mt-5 flex flex-col gap-5 rounded-xl border border-border/70 bg-background/70 p-4 sm:flex-row">
+                  <PackageImage
+                    images={cateringPackage.images}
+                    name={cateringPackage.name}
+                    className="h-44 w-full sm:w-56"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-lg font-semibold text-foreground">
+                        {cateringPackage.name}
+                      </h3>
+                      <PackageStatus status={cateringPackage.status} />
+                    </div>
+                    <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">
+                      {cateringPackage.description}
+                    </p>
+                    <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+                      <div>
+                        <dt className="text-xs text-muted-foreground">Category</dt>
+                        <dd className="mt-1 font-medium text-foreground">
+                          {cateringPackage.category?.name || "Category unavailable"}
+                          {cateringPackage.category && !cateringPackage.category.isActive
+                            ? " (inactive)"
+                            : ""}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground">Price per person</dt>
+                        <dd className="mt-1 font-medium text-foreground">
+                          {currencyFormatter.format(cateringPackage.pricePerPerson)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground">Minimum guests</dt>
+                        <dd className="mt-1 font-medium text-foreground">
+                          {cateringPackage.minimumGuestCount}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground">Created</dt>
+                        <dd className="mt-1 font-medium text-foreground">
+                          {formatDate(cateringPackage.createdAt)}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
+                </div>
+
+                <div className="mt-5 grid gap-5 md:grid-cols-2">
+                  <div className="rounded-xl border border-border/70 p-4">
+                    <h3 className="text-sm font-semibold text-foreground">Catering manager</h3>
+                    <p className="mt-2 text-sm text-foreground">
+                      {cateringPackage.manager?.name || "Manager information unavailable"}
+                    </p>
+                    {cateringPackage.manager?.email && (
+                      <p className="mt-1 break-all text-xs text-muted-foreground">
+                        {cateringPackage.manager.email}
                       </p>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-2 text-sm text-muted-foreground">
-                  No menu items listed.
-                </p>
-              )}
-            </div>
-          </div>
-        </>
-      ) : null}
-    </section>
+                    )}
+                  </div>
+                  <div className="rounded-xl border border-border/70 p-4">
+                    <h3 className="text-sm font-semibold text-foreground">Menu items</h3>
+                    {cateringPackage.menuItems.length > 0 ? (
+                      <ul className="mt-2 space-y-2">
+                        {cateringPackage.menuItems.map((item, index) => (
+                          <li key={item._id || `${item.name}-${index}`} className="text-sm">
+                            <p className="font-medium text-foreground">{item.name}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {item.foodCategory}
+                              {item.description ? ` · ${item.description}` : ""}
+                            </p>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        No menu items listed.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </>
+            ) : null}
+          </Dialog.Popup>
+        </Dialog.Viewport>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
@@ -515,7 +553,7 @@ export default function AdminPackages() {
     const query = new URLSearchParams({
       page: String(page),
       limit: String(PAGE_SIZE),
-      sort: "price_asc",
+      sort: "newest",
     });
     if (search) query.set("search", search);
     if (category) query.set("categoryId", category);
@@ -607,6 +645,7 @@ export default function AdminPackages() {
   const error = isCurrentRequest ? requestState.error : "";
   const packages = result?.items || [];
   const pagination = result?.pagination;
+  const packageNumberOffset = (page - 1) * PAGE_SIZE;
   const categories = categoryState.key === categoryReloadKey
     ? categoryState.categories
     : [];
@@ -804,17 +843,18 @@ export default function AdminPackages() {
               <table className="w-full min-w-[980px] text-left text-sm">
                 <thead className="bg-muted/50 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   <tr>
+                    <th scope="col" className="px-5 py-3">#</th>
                     <th scope="col" className="px-5 py-3">Package</th>
                     <th scope="col" className="px-5 py-3">Manager</th>
                     <th scope="col" className="px-5 py-3">Price / person</th>
                     <th scope="col" className="px-5 py-3">Status</th>
-                    <th scope="col" className="px-5 py-3">Created</th>
                     <th scope="col" className="px-5 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody aria-busy={loading}>
                   <PackageTableRows
                     packages={packages}
+                    packageNumberOffset={packageNumberOffset}
                     loading={loading}
                     busyPackageId={busyPackageId}
                     onDetails={viewDetails}
@@ -825,6 +865,7 @@ export default function AdminPackages() {
             </div>
             <PackageCards
               packages={packages}
+              packageNumberOffset={packageNumberOffset}
               loading={loading}
               busyPackageId={busyPackageId}
               onDetails={viewDetails}

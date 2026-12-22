@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Dialog } from "@base-ui/react/dialog";
 import {
+  RefreshCw,
   Search,
   UserRound,
   X,
@@ -255,78 +257,83 @@ function ManagerCards({ managers, loading, busyManagerId, onDetails, onStatusCha
 }
 
 function ManagerDetails({ managerId, state, onClose }) {
-  if (!managerId) return null;
-
   const manager = state.key === managerId ? state.manager : null;
   const loading = state.key !== managerId || (!manager && !state.error);
 
   return (
-    <section
-      aria-labelledby="manager-details-heading"
-      className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm sm:p-6"
+    <Dialog.Root
+      open={Boolean(managerId)}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
     >
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 id="manager-details-heading" className="text-base font-semibold text-foreground">
-            Manager details
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Account information for the selected catering manager.
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Close manager details"
-          onClick={onClose}
-        >
-          <X size={17} aria-hidden="true" />
-        </Button>
-      </div>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-foreground/35 backdrop-blur-[2px]" />
+        <Dialog.Viewport className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4">
+          <Dialog.Popup className="max-h-[85vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-border bg-card p-5 shadow-2xl outline-none sm:p-6">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <Dialog.Title className="text-base font-semibold text-foreground">
+                  Manager details
+                </Dialog.Title>
+                <Dialog.Description className="mt-1 text-sm text-muted-foreground">
+                  Account information for the selected catering manager.
+                </Dialog.Description>
+              </div>
+              <Dialog.Close
+                type="button"
+                aria-label="Close manager details"
+                className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+              >
+                <X size={17} aria-hidden="true" />
+              </Dialog.Close>
+            </div>
 
-      {loading ? (
-        <div role="status" className="mt-5 h-24 animate-pulse rounded-xl bg-muted" />
-      ) : state.error ? (
-        <p role="alert" className="mt-5 rounded-xl bg-destructive/5 p-4 text-sm text-destructive">
-          Manager details could not be loaded: {state.error}
-        </p>
-      ) : manager ? (
-        <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-center">
-          <div className="flex items-center gap-3 sm:w-64">
-            <ManagerAvatar manager={manager} />
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-foreground">
-                {manager.name || "Name not provided"}
+            {loading ? (
+              <div role="status" className="mt-5 h-24 animate-pulse rounded-xl bg-muted" />
+            ) : state.error ? (
+              <p role="alert" className="mt-5 rounded-xl bg-destructive/5 p-4 text-sm text-destructive">
+                Manager details could not be loaded: {state.error}
               </p>
-              <p className="truncate text-xs text-muted-foreground">
-                {manager.email || "Email not provided"}
-              </p>
-            </div>
-          </div>
-          <dl className="grid flex-1 gap-4 sm:grid-cols-3">
-            <div>
-              <dt className="text-xs text-muted-foreground">Role</dt>
-              <dd className="mt-1 text-sm font-medium text-foreground">
-                {manager.role}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">Account status</dt>
-              <dd className="mt-1">
-                <AccountStatus active={manager.active} />
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">Joined</dt>
-              <dd className="mt-1 text-sm font-medium text-foreground">
-                {formatJoinedDate(manager.createdAt)}
-              </dd>
-            </div>
-          </dl>
-        </div>
-      ) : null}
-    </section>
+            ) : manager ? (
+              <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-center">
+                <div className="flex items-center gap-3 sm:w-64">
+                  <ManagerAvatar manager={manager} />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-foreground">
+                      {manager.name || "Name not provided"}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {manager.email || "Email not provided"}
+                    </p>
+                  </div>
+                </div>
+                <dl className="grid flex-1 gap-4 sm:grid-cols-3">
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Role</dt>
+                    <dd className="mt-1 text-sm font-medium text-foreground">
+                      {manager.role}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Account status</dt>
+                    <dd className="mt-1">
+                      <AccountStatus active={manager.active} />
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Joined</dt>
+                    <dd className="mt-1 text-sm font-medium text-foreground">
+                      {formatJoinedDate(manager.createdAt)}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            ) : null}
+          </Dialog.Popup>
+        </Dialog.Viewport>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
@@ -496,7 +503,7 @@ export default function AdminManagers() {
         </p>
       </header>
 
-      <ManagerApplications />
+      <ManagerApplications onApproved={() => setReloadKey((key) => key + 1)} />
 
       <section className="overflow-hidden rounded-3xl border border-border/80 bg-card shadow-sm">
         <div className="flex flex-col gap-4 border-b border-border/70 p-5 sm:flex-row sm:items-end sm:justify-between sm:px-6">
@@ -506,42 +513,54 @@ export default function AdminManagers() {
               {pagination ? `${pagination.totalCount} managers` : "Search and filter accounts"}
             </p>
           </div>
-          <form
-            onSubmit={applyFilters}
-            className="grid gap-3 sm:grid-cols-[minmax(14rem,1fr)_10rem_auto]"
-          >
-            <label className="relative block">
-              <span className="sr-only">Search managers by name or email</span>
-              <Search
-                size={16}
-                aria-hidden="true"
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-              />
-              <input
-                type="search"
-                value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Search managers"
-                className="min-h-10 w-full rounded-xl border border-border bg-background pl-9 pr-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
-              />
-            </label>
-            <label>
-              <span className="sr-only">Filter by account status</span>
-              <select
-                value={status}
-                onChange={(event) => changeStatusFilter(event.target.value)}
-                className="min-h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground"
-              >
-                <option value="">All statuses</option>
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-              </select>
-            </label>
-            <Button type="submit" className="min-h-10 gap-2">
-              <Search size={15} aria-hidden="true" />
-              Search
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <form
+              onSubmit={applyFilters}
+              className="grid gap-3 sm:grid-cols-[minmax(14rem,1fr)_10rem_auto]"
+            >
+              <label className="relative block">
+                <span className="sr-only">Search managers by name or email</span>
+                <Search
+                  size={16}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                />
+                <input
+                  type="search"
+                  value={searchInput}
+                  onChange={(event) => setSearchInput(event.target.value)}
+                  placeholder="Search managers"
+                  className="min-h-10 w-full rounded-xl border border-border bg-background pl-9 pr-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+                />
+              </label>
+              <label>
+                <span className="sr-only">Filter by account status</span>
+                <select
+                  value={status}
+                  onChange={(event) => changeStatusFilter(event.target.value)}
+                  className="min-h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground"
+                >
+                  <option value="">All statuses</option>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </select>
+              </label>
+              <Button type="submit" className="min-h-10 gap-2">
+                <Search size={15} aria-hidden="true" />
+                Search
+              </Button>
+            </form>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setReloadKey((key) => key + 1)}
+              disabled={loading}
+              className="min-h-10 gap-2"
+            >
+              <RefreshCw size={15} aria-hidden="true" />
+              Refresh
             </Button>
-          </form>
+          </div>
         </div>
 
         {error ? (
