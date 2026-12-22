@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Dialog } from "@base-ui/react/dialog";
 import {
   Banknote,
   ChevronLeft,
@@ -10,10 +11,12 @@ import {
   CircleDollarSign,
   Clock3,
   CreditCard,
+  LoaderCircle,
   Search,
   UserRound,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/api-client";
 
@@ -41,6 +44,15 @@ function isParticipant(value) {
   );
 }
 
+function isManager(value) {
+  return (
+    value === null ||
+    (typeof value === "object" &&
+      typeof value.id === "string" &&
+      (typeof value.name === "string" || value.name === null))
+  );
+}
+
 function isPackage(value) {
   return (
     value === null ||
@@ -55,12 +67,20 @@ function isTransaction(value) {
     value !== null &&
     typeof value === "object" &&
     (typeof value.transactionId === "string" || value.transactionId === null) &&
+    (typeof value.paymentId === "string" || value.paymentId === null) &&
     typeof value.bookingId === "string" &&
     isParticipant(value.customer) &&
+    isManager(value.manager) &&
     isPackage(value.package) &&
     isNonNegativeNumber(value.bookingAmount) &&
+    (isNonNegativeNumber(value.paymentAmount) || value.paymentAmount === null) &&
     (typeof value.paymentMethod === "string" || value.paymentMethod === null) &&
-    paymentStatuses.includes(value.paymentStatus) &&
+    ["not_due", "due", "pending", "paid", "failed", "cancelled", "refunded"]
+      .includes(value.paymentStatus) &&
+    ([null, "pending", "succeeded", "failed"].includes(value.refundStatus)) &&
+    (typeof value.stripeRefundId === "string" || value.stripeRefundId === null) &&
+    (isNonNegativeNumber(value.refundAmount) || value.refundAmount === null) &&
+    (typeof value.refundReason === "string" || value.refundReason === null) &&
     (typeof value.paymentDate === "string" || value.paymentDate === null) &&
     (typeof value.createdAt === "string" || value.createdAt === null)
   );
@@ -133,6 +153,12 @@ function formatStatus(value) {
 function PaymentStatus({ value }) {
   const styles = value === "paid"
     ? "bg-primary/10 text-primary"
+    : value === "refunded"
+      ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-200"
+      : value === "failed"
+        ? "bg-destructive/10 text-destructive"
+        : value === "pending"
+          ? "bg-amber-500/15 text-amber-900 dark:text-amber-200"
     : value === "due"
       ? "bg-amber-500/15 text-amber-900 dark:text-amber-200"
       : "bg-muted text-muted-foreground";
@@ -140,6 +166,110 @@ function PaymentStatus({ value }) {
     <span className={`inline-flex max-w-full min-h-7 items-center whitespace-normal rounded-full px-2.5 text-center text-xs font-semibold ${styles}`}>
       {formatStatus(value)}
     </span>
+  );
+}
+
+function RefundStatus({ value }) {
+  const styles = value === "succeeded"
+    ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-200"
+    : value === "pending"
+      ? "bg-amber-500/15 text-amber-900 dark:text-amber-200"
+      : value === "failed"
+        ? "bg-destructive/10 text-destructive"
+        : "bg-muted text-muted-foreground";
+  return (
+    <span className={`inline-flex min-h-7 items-center whitespace-nowrap rounded-full px-2.5 text-xs font-semibold ${styles}`}>
+      {value ? formatStatus(value === "succeeded" ? "refunded" : value) : "Not refunded"}
+    </span>
+  );
+}
+
+function RefundDialog({
+  transaction,
+  reason,
+  pending,
+  onReasonChange,
+  onOpenChange,
+  onConfirm,
+}) {
+  if (!transaction) return null;
+  const amount = transaction.paymentAmount;
+  return (
+    <Dialog.Root
+      open
+      onOpenChange={(open) => {
+        if (!pending) onOpenChange(open);
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Backdrop className="fixed inset-0 z-[60] bg-foreground/40 backdrop-blur-[2px]" />
+        <Dialog.Viewport className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto p-4">
+          <Dialog.Popup className="w-full max-w-lg rounded-2xl border border-border bg-card p-5 shadow-2xl outline-none sm:p-6">
+            <Dialog.Title className="text-lg font-semibold text-foreground">
+              Refund this payment?
+            </Dialog.Title>
+            <Dialog.Description className="mt-2 text-sm leading-6 text-muted-foreground">
+              Confirm a full refund for this paid transaction.
+            </Dialog.Description>
+            <dl className="mt-4 grid gap-3 rounded-xl border border-border/70 bg-background/70 p-4 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-xs text-muted-foreground">Transaction ID</dt>
+                <dd className="mt-1 break-all font-mono text-xs text-foreground">
+                  {transaction.transactionId || transaction.paymentId}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Customer</dt>
+                <dd className="mt-1 font-medium text-foreground">
+                  {transaction.customer?.name || "Unknown customer"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Manager</dt>
+                <dd className="mt-1 font-medium text-foreground">
+                  {transaction.manager?.name || "Unknown manager"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Full refund amount</dt>
+                <dd className="mt-1 font-semibold text-foreground">{formatCurrency(amount)}</dd>
+              </div>
+            </dl>
+            <p className="mt-4 rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-sm leading-5 text-amber-950 dark:text-amber-100">
+              This refund will return the full amount to the customer’s original payment method.
+            </p>
+            <label className="mt-4 block text-sm font-medium text-foreground">
+              Refund reason
+              <select
+                value={reason}
+                onChange={(event) => onReasonChange(event.target.value)}
+                disabled={pending}
+                className="mt-2 min-h-10 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground"
+              >
+                <option value="requested_by_customer">Requested by customer</option>
+                <option value="duplicate">Duplicate payment</option>
+                <option value="fraudulent">Fraudulent payment</option>
+              </select>
+            </label>
+            <div className="mt-6 flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onOpenChange(false)}
+                disabled={pending}
+              >
+                Cancel
+              </Button>
+              <Button type="button" variant="destructive" onClick={onConfirm} disabled={pending}>
+                {pending ? (
+                  <><LoaderCircle size={15} className="animate-spin" aria-hidden="true" /> Processing…</>
+                ) : "Confirm full refund"}
+              </Button>
+            </div>
+          </Dialog.Popup>
+        </Dialog.Viewport>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
@@ -296,7 +426,7 @@ function TransactionDetails({
           </section>
         </div>
         <p className="mt-4 rounded-xl bg-muted/50 p-3 text-xs leading-5 text-muted-foreground">
-          This is a read-only view of the booking’s stored payment status. Gateway transaction details are not recorded by the current system.
+        Payment status and gateway details are shown from the saved payment record; booking totals remain unchanged by refunds.
         </p>
           </>
         ) : null}
@@ -317,6 +447,9 @@ export default function AdminTransactions() {
   const [selectedBookingId, setSelectedBookingId] = useState(null);
   const [detailsReloadKey, setDetailsReloadKey] = useState(0);
   const [detailsState, setDetailsState] = useState({ key: null, result: null, error: "" });
+  const [refundTransaction, setRefundTransaction] = useState(null);
+  const [refundReason, setRefundReason] = useState("requested_by_customer");
+  const [refundPendingId, setRefundPendingId] = useState(null);
 
   const requestKey = `${page}:${search}:${paymentStatus}:${reloadKey}`;
   const summaryKey = String(summaryReloadKey);
@@ -438,6 +571,86 @@ export default function AdminTransactions() {
     setSelectedBookingId(item.bookingId);
   }
 
+  async function submitRefund() {
+    if (!refundTransaction?.paymentId || refundPendingId) return;
+    const paymentId = refundTransaction.paymentId;
+    setRefundPendingId(paymentId);
+    try {
+      const result = await apiRequest(
+        `/admin/transactions/${encodeURIComponent(paymentId)}/refund`,
+        {
+          method: "POST",
+          authenticated: true,
+          body: { reason: refundReason },
+        },
+      );
+      if (
+        result?.paymentId !== paymentId ||
+        !["pending", "succeeded", "failed"].includes(result.refundStatus)
+      ) {
+        throw new Error("The CaterPro API returned invalid refund data.");
+      }
+      if (result.refundStatus === "succeeded") {
+        toast.success("Stripe confirmed the refund.");
+      } else if (result.refundStatus === "failed") {
+        toast.error("Stripe could not complete the refund.");
+      } else {
+        toast.success("Refund initiated. Payment status will update after Stripe confirms it.");
+      }
+      setRefundTransaction(null);
+      setReloadKey((key) => key + 1);
+      setSummaryReloadKey((key) => key + 1);
+      if (selectedBookingId === refundTransaction.bookingId) {
+        setDetailsReloadKey((key) => key + 1);
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "The refund could not be initiated.");
+      setRefundTransaction(null);
+      setReloadKey((key) => key + 1);
+      setSummaryReloadKey((key) => key + 1);
+    } finally {
+      setRefundPendingId(null);
+    }
+  }
+
+  function openRefund(item) {
+    setRefundReason("requested_by_customer");
+    setRefundTransaction(item);
+  }
+
+  function canRefund(item) {
+    return item.paymentStatus === "paid"
+      && Boolean(item.paymentId)
+      && isNonNegativeNumber(item.paymentAmount)
+      && !["pending", "succeeded"].includes(item.refundStatus)
+      && (item.refundStatus !== "failed" || Boolean(item.stripeRefundId));
+  }
+
+  function showRefundAction(item) {
+    return Boolean(item.paymentId)
+      && isNonNegativeNumber(item.paymentAmount)
+      && (
+        item.paymentStatus === "paid"
+        || ["pending", "succeeded"].includes(item.refundStatus)
+      );
+  }
+
+  function refundActionDisabled(item) {
+    return ["pending", "succeeded"].includes(item.refundStatus)
+      || (item.refundStatus === "failed" && !item.stripeRefundId)
+      || refundPendingId === item.paymentId;
+  }
+
+  function refundActionLabel(item) {
+    if (refundPendingId === item.paymentId) return "Processing…";
+    if (item.refundStatus === "pending") return "Refund pending";
+    if (item.refundStatus === "succeeded") return "Refunded";
+    if (item.refundStatus === "failed") {
+      return item.stripeRefundId ? "Retry refund" : "Review in Stripe";
+    }
+    return "Refund";
+  }
+
   return (
     <div className="space-y-7">
       <header>
@@ -476,14 +689,14 @@ export default function AdminTransactions() {
         <SummaryCard
           title="Successful payments"
           value={summary?.totalSuccessfulPayments?.toLocaleString("en-BD") ?? "—"}
-          description="Completed bookings with payment status marked paid."
+          description="Paid completed bookings, excluding successfully refunded payments."
           icon={Banknote}
           loading={!summary && !summaryError}
         />
         <SummaryCard
           title="Verified revenue"
           value={summary ? formatCurrency(summary.totalRevenue) : "—"}
-          description="Revenue from completed bookings marked paid only."
+          description="Verified revenue after successful refunds."
           icon={CircleDollarSign}
           loading={!summary && !summaryError}
         />
@@ -558,28 +771,30 @@ export default function AdminTransactions() {
         ) : (
           <>
             <div className="hidden overflow-hidden md:block">
-              <table className="w-full table-fixed text-left text-sm">
+              <div className="overflow-x-auto">
+              <table className="w-full min-w-[980px] table-fixed text-left text-sm">
                 <thead className="bg-muted/50 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   <tr>
                     <th scope="col" className="px-2 py-3">Transaction ID</th>
                     <th scope="col" className="px-2 py-3">Customer</th>
-                    <th scope="col" className="px-2 py-3 text-right">Booking total</th>
-                    <th scope="col" className="px-2 py-3">Method</th>
-                    <th scope="col" className="px-2 py-3">Payment date</th>
-                    <th scope="col" className="px-2 py-3">Status</th>
-                    <th scope="col" className="w-20 px-2 py-3 text-right">Details</th>
+                    <th scope="col" className="px-2 py-3">Catering manager</th>
+                    <th scope="col" className="px-2 py-3 text-right">Amount</th>
+                    <th scope="col" className="px-2 py-3">Payment status</th>
+                    <th scope="col" className="px-2 py-3">Refund status</th>
+                    <th scope="col" className="px-2 py-3">Transaction date</th>
+                    <th scope="col" className="px-2 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody aria-busy={loading}>
                   {loading ? Array.from({ length: 5 }, (_, index) => (
                     <tr key={index} aria-hidden="true">
-                      <td colSpan={7} className="px-5 py-4">
+                      <td colSpan={8} className="px-5 py-4">
                         <div className="h-8 animate-pulse rounded bg-muted" />
                       </td>
                     </tr>
                   )) : transactions.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="px-5 py-12 text-center text-sm text-muted-foreground">
+                      <td colSpan={8} className="px-5 py-12 text-center text-sm text-muted-foreground">
                         No payment records found.
                       </td>
                     </tr>
@@ -601,28 +816,43 @@ export default function AdminTransactions() {
                           {item.customer?.email || "Contact unavailable"}
                         </p>
                       </td>
+                      <td className="px-2 py-4">
+                        <p className="max-w-40 truncate font-medium text-foreground">
+                          {item.manager?.name || "Unknown manager"}
+                        </p>
+                      </td>
                       <td className="break-words px-2 py-4 text-right text-xs font-semibold text-foreground">
-                        {formatCurrency(item.bookingAmount)}
-                      </td>
-                      <td className="break-words px-2 py-4 text-muted-foreground">
-                        {item.paymentMethod || "Not recorded"}
-                      </td>
-                      <td className="px-2 py-4 text-muted-foreground">
-                        {formatDate(item.paymentDate)}
-                        <span className="mt-1 block text-xs text-muted-foreground">
-                          Booking record: {formatDate(item.createdAt)}
-                        </span>
+                        {formatCurrency(item.paymentAmount ?? item.bookingAmount)}
                       </td>
                       <td className="px-2 py-4"><PaymentStatus value={item.paymentStatus} /></td>
+                      <td className="px-2 py-4"><RefundStatus value={item.refundStatus} /></td>
+                      <td className="px-2 py-4 text-muted-foreground">
+                        {formatDate(item.paymentDate)}
+                      </td>
                       <td className="px-2 py-4 text-right">
                         <Button type="button" variant="ghost" size="sm" onClick={() => viewDetails(item)}>
                           Details
                         </Button>
+                        {showRefundAction(item) && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="ml-1"
+                            onClick={() => openRefund(item)}
+                            disabled={refundActionDisabled(item)}
+                          >
+                            {refundPendingId === item.paymentId
+                              ? <LoaderCircle size={14} className="animate-spin" aria-label="Refund loading" />
+                              : refundActionLabel(item)}
+                          </Button>
+                        )}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              </div>
             </div>
 
             <div className="space-y-3 border-t border-border/70 p-4 md:hidden">
@@ -634,28 +864,47 @@ export default function AdminTransactions() {
                 <article key={item.bookingId} className="rounded-xl border border-border/70 bg-background/70 p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="truncate font-mono text-xs text-muted-foreground">
-                        Booking {item.bookingId}
+                      <p className="truncate font-mono text-xs text-muted-foreground" title={item.transactionId || "Not recorded"}>
+                        {item.transactionId || "Transaction ID not recorded"}
                       </p>
                       <h3 className="mt-1 truncate text-sm font-semibold text-foreground">
                         {item.package?.name || "Package unavailable"}
                       </h3>
                     </div>
-                    <PaymentStatus value={item.paymentStatus} />
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <PaymentStatus value={item.paymentStatus} />
+                      <RefundStatus value={item.refundStatus} />
+                    </div>
                   </div>
                   <p className="mt-3 text-sm text-foreground">
                     {item.customer?.name || "Unknown customer"}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {item.paymentMethod || "Method not recorded"} · {formatDate(item.paymentDate)}
+                    Manager: {item.manager?.name || "Unknown manager"}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {formatDate(item.paymentDate)}
                   </p>
                   <div className="mt-3 flex items-center justify-between gap-3">
                     <p className="text-sm font-semibold text-foreground">
-                      {formatCurrency(item.bookingAmount)}
+                      {formatCurrency(item.paymentAmount ?? item.bookingAmount)}
                     </p>
-                    <Button type="button" variant="outline" size="sm" onClick={() => viewDetails(item)}>
-                      Details
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button type="button" variant="outline" size="sm" onClick={() => viewDetails(item)}>
+                        Details
+                      </Button>
+                      {showRefundAction(item) && (
+                        <Button
+                          type="button"
+                          variant={canRefund(item) ? "destructive" : "outline"}
+                          size="sm"
+                          onClick={() => openRefund(item)}
+                          disabled={refundActionDisabled(item)}
+                        >
+                          {refundActionLabel(item)}
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </article>
               ))}
@@ -698,6 +947,16 @@ export default function AdminTransactions() {
         loading={detailsLoading}
         onClose={() => setSelectedBookingId(null)}
         onRetry={() => setDetailsReloadKey((key) => key + 1)}
+      />
+      <RefundDialog
+        transaction={refundTransaction}
+        reason={refundReason}
+        pending={refundPendingId === refundTransaction?.paymentId}
+        onReasonChange={setRefundReason}
+        onOpenChange={(open) => {
+          if (!open) setRefundTransaction(null);
+        }}
+        onConfirm={submitRefund}
       />
     </div>
   );

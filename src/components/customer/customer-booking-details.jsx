@@ -2,8 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { LifeBuoy } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError, apiRequest } from "@/lib/api-client";
+import { Button } from "@/components/ui/button";
+import ReportBookingIssueDialog from "@/components/booking-issues/report-booking-issue-dialog";
 import {
   CancelBookingDialog,
   isCancellableCustomerBooking,
@@ -141,6 +144,12 @@ function canPayForBooking(booking, payment) {
     && payment.latestPayment?.paymentStatus !== "paid";
 }
 
+function canReportBookingIssue(booking) {
+  return booking.bookingStatus === "confirmed"
+    || booking.bookingStatus === "completed"
+    || EVENT_STATUSES.includes(booking.eventStatus);
+}
+
 function getStripeCheckoutUrl(value) {
   if (typeof value !== "string") {
     throw new ApiError("The payment service returned an invalid checkout URL.");
@@ -177,6 +186,7 @@ export default function CustomerBookingDetails({ bookingId }) {
   });
   const [retryCount, setRetryCount] = useState(0);
   const [selectedBooking, setSelectedBooking] = useState(null);
+  const [reportIssueOpen, setReportIssueOpen] = useState(false);
   const [cancelPending, setCancelPending] = useState(false);
   const [checkoutPending, setCheckoutPending] = useState(false);
 
@@ -407,6 +417,28 @@ export default function CustomerBookingDetails({ bookingId }) {
       </div>
 
       <PaymentInformationCard booking={booking} payment={payment} />
+      <section className="flex flex-col gap-4 rounded-2xl border border-border/80 bg-card p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div className="flex items-start gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <LifeBuoy size={19} aria-hidden="true" />
+          </span>
+          <div>
+            <h2 className="font-semibold text-foreground">Need Help?</h2>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">
+              Let our team know if something about this booking needs attention.
+            </p>
+          </div>
+        </div>
+        {canReportBookingIssue(booking) ? (
+          <Button type="button" className="w-full sm:w-auto" onClick={() => setReportIssueOpen(true)}>
+            Report an issue
+          </Button>
+        ) : (
+          <p className="text-xs text-muted-foreground sm:max-w-48 sm:text-right">
+            Issue reports are available after the booking is confirmed.
+          </p>
+        )}
+      </section>
       <CustomerReviewForm
         key={booking.id}
         bookingId={booking.id}
@@ -420,6 +452,13 @@ export default function CustomerBookingDetails({ bookingId }) {
           if (!open && !cancelPending) setSelectedBooking(null);
         }}
         onConfirm={cancelBooking}
+      />
+      <ReportBookingIssueDialog
+        key={`${booking.id}:${reportIssueOpen}`}
+        booking={booking}
+        packageName={currentPackageState.data?.name}
+        open={reportIssueOpen}
+        onOpenChange={setReportIssueOpen}
       />
     </div>
   );
